@@ -69,16 +69,16 @@ async def retrieve_classroom_note_storage_item(
     classroom_note_material: ClassroomNoteMaterialByClassroomID,
     auth_data: AuthorizationData,
 ) -> ContentYDocItemSchema:
-    if await storage_svc.has_owner_reached_storage_limit(
+    if await storage_svc.can_owner_edit_ydocs(
         owner_id=classroom_note_material.main_ydoc.owner_id
     ):
-        can_upload_files = False
-        can_add_library_files = False
-        ydoc_access_level = YDocAccessLevel.READ_ONLY
-    else:
         can_upload_files = True
         can_add_library_files = True
         ydoc_access_level = YDocAccessLevel.READ_WRITE
+    else:
+        can_upload_files = False
+        can_add_library_files = False
+        ydoc_access_level = YDocAccessLevel.READ_ONLY
 
     return materials_svc.build_ydoc_item(
         material=classroom_note_material,
