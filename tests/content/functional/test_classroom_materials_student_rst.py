@@ -119,8 +119,8 @@ async def test_classroom_material_storage_item_retrieving(
 ) -> None:
     storage_limit_mock = mock_stack.enter_async_mock(
         storage_svc,
-        "has_owner_reached_storage_limit",
-        return_value=bool(is_storage_limit_reached),
+        "can_owner_edit_ydocs",
+        return_value=not is_storage_limit_reached,
     )  # limiting is tested in test_storage_svc.py
 
     async with active_session() as session:

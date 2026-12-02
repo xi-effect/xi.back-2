@@ -1,15 +1,20 @@
+from collections.abc import AsyncIterator
 from datetime import datetime
 from io import BytesIO
 from os import stat
 from pathlib import Path
 from typing import Any
 
+import aiofiles
 from fastapi import UploadFile
 from PIL import Image
 from starlette.responses import FileResponse, Response
 from starlette.staticfiles import NotModifiedResponse
 
-from app.content.models.files_db import File, FileKind
+from app.common.schemas.content_sch import FileKind
+from app.common.utils.files import FILE_READ_CHUNK_SIZE, write_file_from_chunks
+from app.content.models.files_db import File
+from app.content.services import storage_svc
 
 
 def convert_image_content_to_webp(image_content: bytes) -> bytes:
@@ -26,32 +31,59 @@ WEBP_CONTENT_TYPE = "image/webp"
 WEBP_EXTENSION = "webp"
 
 
+async def read_upload_in_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
+    while True:
+        chunk = await upload.read(FILE_READ_CHUNK_SIZE)
+        if len(chunk) == 0:
+            break
+        yield chunk
+
+
 async def create_file_from_upload(
     upload: UploadFile,
     file_kind: FileKind,
     owner_id: int,
     uploader_id: int,
 ) -> File:
+    upload_size: int = upload.size or 0
+    await storage_svc.ensure_owner_can_upload_file(
+        owner_id=owner_id,
+        file_kind=file_kind,
+        upload_size=upload_size,
+    )
+
     filename = Path(upload.filename or "upload")
 
     if file_kind is FileKind.IMAGE:
-        upload_content = convert_image_content_to_webp(await upload.read())
+        image_content = convert_image_content_to_webp(await upload.read())
+        size_bytes = len(image_content)
         content_type = WEBP_CONTENT_TYPE
         extension = WEBP_EXTENSION
     else:
-        upload_content = await upload.read()
+        size_bytes = upload_size
         content_type = upload.content_type or DEFAULT_CONTENT_TYPE
         extension = filename.suffix.lstrip(".")
 
-    return await File.create_with_content(
-        content=upload_content,
+    file = await File.create(
         owner_id=owner_id,
         uploader_id=uploader_id,
         name=filename.stem,
         extension=extension,
-        file_kind=file_kind,
+        kind=file_kind,
         content_type=content_type,
+        size_bytes=size_bytes,
+        file_tags=[],
     )
+    file.path.parent.mkdir(parents=True, exist_ok=True)
+    if file_kind is FileKind.IMAGE:
+        async with aiofiles.open(file.path, "wb") as target:
+            await target.write(image_content)
+    else:
+        await write_file_from_chunks(
+            path=file.path,
+            chunks=read_upload_in_chunks(upload),
+        )
+    return file
 
 
 def parse_http_datetime(value: str) -> datetime:

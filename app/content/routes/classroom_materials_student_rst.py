@@ -64,14 +64,14 @@ async def retrieve_classroom_material_storage_item(
             can_upload_files = False
             ydoc_access_level = YDocAccessLevel.READ_ONLY
         case MaterialAccessMode.READ_WRITE:
-            if await storage_svc.has_owner_reached_storage_limit(
+            if await storage_svc.can_owner_edit_ydocs(
                 owner_id=classroom_material.main_ydoc.owner_id
             ):
-                can_upload_files = False
-                ydoc_access_level = YDocAccessLevel.READ_ONLY
-            else:
                 can_upload_files = True
                 ydoc_access_level = YDocAccessLevel.READ_WRITE
+            else:
+                can_upload_files = False
+                ydoc_access_level = YDocAccessLevel.READ_ONLY
         case _:
             assert_never(classroom_material.student_access_mode)
 

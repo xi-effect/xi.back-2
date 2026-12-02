@@ -1,10 +1,8 @@
-from collections.abc import AsyncIterable, AsyncIterator
 from datetime import datetime
 from pathlib import Path
-from typing import Final, Self
+from typing import Self
 from uuid import UUID, uuid4
 
-import aiofiles
 from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import DateTime, Enum, insert, select
 from sqlalchemy.orm import Mapped, mapped_column
@@ -13,23 +11,7 @@ from app.common.config import Base, settings
 from app.common.schemas.content_sch import YDocContentKind
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
-
-CONTENT_COPY_CHUNK_SIZE: Final[int] = 64 * 1024
-
-
-async def read_file_in_chunks(path: Path) -> AsyncIterator[bytes]:
-    async with aiofiles.open(path, "rb") as file:
-        while True:
-            chunk = await file.read(CONTENT_COPY_CHUNK_SIZE)
-            if len(chunk) == 0:
-                break
-            yield chunk
-
-
-async def write_file_from_chunks(path: Path, chunks: AsyncIterable[bytes]) -> None:
-    async with aiofiles.open(path, "wb") as file:
-        async for chunk in chunks:
-            await file.write(chunk)
+from app.common.utils.files import read_file_in_chunks, write_file_from_chunks
 
 
 class YDoc(Base):

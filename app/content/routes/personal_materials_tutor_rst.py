@@ -54,16 +54,16 @@ async def retrieve_personal_material_storage_item(
     personal_material: MyPersonalMaterialByID,
     auth_data: AuthorizationData,
 ) -> ContentYDocItemSchema:
-    if await storage_svc.has_owner_reached_storage_limit(
+    if await storage_svc.can_owner_edit_ydocs(
         owner_id=personal_material.main_ydoc.owner_id
     ):
-        can_upload_files = False
-        can_add_library_files = False
-        ydoc_access_level = YDocAccessLevel.READ_ONLY
-    else:
         can_upload_files = True
         can_add_library_files = True
         ydoc_access_level = YDocAccessLevel.READ_WRITE
+    else:
+        can_upload_files = False
+        can_add_library_files = False
+        ydoc_access_level = YDocAccessLevel.READ_ONLY
 
     return materials_svc.build_ydoc_item(
         material=personal_material,

@@ -1,3 +1,4 @@
+from unittest.mock import AsyncMock
 from uuid import UUID
 
 import pytest
@@ -33,7 +34,7 @@ async def test_classroom_note_creation(
     classroom_id: int,
 ) -> None:
     storage_limit_mock = mock_stack.enter_async_mock(
-        storage_svc, "has_owner_reached_storage_limit", return_value=False
+        storage_svc, "ensure_owner_is_under_storage_limit", return_value=None
     )  # limiting is tested in test_storage_svc.py
 
     response_json: AnyJSON = assert_response(
@@ -110,7 +111,11 @@ async def test_classroom_note_creation_storage_limit_reached(
     classroom_id: int,
 ) -> None:
     storage_limit_mock = mock_stack.enter_async_mock(
-        storage_svc, "has_owner_reached_storage_limit", return_value=True
+        storage_svc,
+        "ensure_owner_is_under_storage_limit",
+        mock=AsyncMock(
+            side_effect=storage_svc.StorageLimitResponses.STORAGE_LIMIT_REACHED
+        ),
     )  # limiting is tested in test_storage_svc.py
 
     assert_response(
@@ -175,8 +180,8 @@ async def test_classroom_note_storage_item_retrieving(
 ) -> None:
     storage_limit_mock = mock_stack.enter_async_mock(
         storage_svc,
-        "has_owner_reached_storage_limit",
-        return_value=is_storage_limit_reached,
+        "can_owner_edit_ydocs",
+        return_value=not is_storage_limit_reached,
     )  # limiting is tested in test_storage_svc.py
 
     expected_content_token: str = content_token_provider.serialize_and_sign(
