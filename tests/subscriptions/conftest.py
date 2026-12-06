@@ -10,7 +10,7 @@ from app.common.config import settings
 from app.common.dependencies.authorization_dep import ProxyAuthData
 from app.common.utils.datetime import datetime_utc_now
 from app.subscriptions.models.auto_renewals_db import AutoRenewal
-from app.subscriptions.models.payments_db import Payment, SubscriptionPayment
+from app.subscriptions.models.payments_db import ManualSubscriptionPayment, Payment
 from app.subscriptions.models.promocodes_db import Promocode
 from app.subscriptions.models.subscriptions_db import Subscription
 from app.subscriptions.services.plans_svc import FREE_PLAN, PRO_PLAN
@@ -182,11 +182,11 @@ def yookassa_credentials() -> str:
 @pytest.fixture()
 async def pending_subscription_payment(
     active_session: ActiveSession, authorized_user_id: int
-) -> AsyncIterator[SubscriptionPayment]:
+) -> AsyncIterator[ManualSubscriptionPayment]:
     async with active_session():
-        payment = await SubscriptionPayment.create(
+        payment = await ManualSubscriptionPayment.create(
             user_id=authorized_user_id,
-            **factories.StoredSubscriptionPaymentInputFactory.build_python(),
+            **factories.StoredManualSubscriptionPaymentInputFactory.build_python(),
         )
 
     yield payment
@@ -198,12 +198,12 @@ async def pending_subscription_payment(
 @pytest.fixture()
 async def completed_subscription_payment(
     active_session: ActiveSession, authorized_user_id: int
-) -> AsyncIterator[SubscriptionPayment]:
+) -> AsyncIterator[ManualSubscriptionPayment]:
     async with active_session():
-        payment = await SubscriptionPayment.create(
+        payment = await ManualSubscriptionPayment.create(
             user_id=authorized_user_id,
             completed_at=datetime_utc_now(),
-            **factories.StoredSubscriptionPaymentInputFactory.build_python(),
+            **factories.StoredManualSubscriptionPaymentInputFactory.build_python(),
         )
 
     yield payment
@@ -215,13 +215,13 @@ async def completed_subscription_payment(
 @pytest.fixture()
 async def cancelled_subscription_payment(
     faker: Faker, active_session: ActiveSession, authorized_user_id: int
-) -> AsyncIterator[SubscriptionPayment]:
+) -> AsyncIterator[ManualSubscriptionPayment]:
     async with active_session():
-        payment = await SubscriptionPayment.create(
+        payment = await ManualSubscriptionPayment.create(
             user_id=authorized_user_id,
             completed_at=datetime_utc_now(),
             cancellation_reason=faker.sentence(),
-            **factories.StoredSubscriptionPaymentInputFactory.build_python(),
+            **factories.StoredManualSubscriptionPaymentInputFactory.build_python(),
         )
 
     yield payment
@@ -244,14 +244,15 @@ async def cancelled_subscription_payment(
     ],
 )
 def parametrized_subscription_payment(
-    request: PytestRequest[SubscriptionPayment],
-) -> SubscriptionPayment:
+    request: PytestRequest[ManualSubscriptionPayment],
+) -> ManualSubscriptionPayment:
     return request.param
 
 
 @pytest.fixture()
 async def deleted_subscription_payment_id(
-    active_session: ActiveSession, pending_subscription_payment: SubscriptionPayment
+    active_session: ActiveSession,
+    pending_subscription_payment: ManualSubscriptionPayment,
 ) -> UUID:
     async with active_session():
         await pending_subscription_payment.delete()

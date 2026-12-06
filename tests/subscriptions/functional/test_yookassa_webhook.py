@@ -16,7 +16,7 @@ from starlette.testclient import TestClient
 from app.common.schemas.subscriptions_sch import PaidPlanKind, UserPlanUpdateEventSchema
 from app.common.utils.datetime import datetime_utc_now
 from app.subscriptions.models.auto_renewals_db import AutoRenewal
-from app.subscriptions.models.payments_db import SubscriptionPayment
+from app.subscriptions.models.payments_db import ManualSubscriptionPayment
 from app.subscriptions.models.subscriptions_db import Subscription
 from app.subscriptions.routes.yookassa_webhook_rst import (
     PERMISSION_REVOKED_REASON,
@@ -45,7 +45,8 @@ pytestmark = pytest.mark.anyio
 
 @pytest.fixture()
 def yookassa_retrieve_payment_mock(
-    yookassa_respx_mock: MockRouter, pending_subscription_payment: SubscriptionPayment
+    yookassa_respx_mock: MockRouter,
+    pending_subscription_payment: ManualSubscriptionPayment,
 ) -> Route:
     return yookassa_respx_mock.get(
         path=f"/payments/{pending_subscription_payment.provider_payment_id}"
@@ -82,7 +83,7 @@ async def test_handling_event_from_yookassa_payment_succeeded(
     authorized_user_id: int,
     publish_user_plan_update_mock: AsyncMock,
     yookassa_credentials: str,
-    pending_subscription_payment: SubscriptionPayment,
+    pending_subscription_payment: ManualSubscriptionPayment,
     yookassa_retrieve_payment_mock: Route,
     existing_subscription: Subscription | None,
     subscription_extended_from: datetime | None,
@@ -227,7 +228,7 @@ async def test_handling_event_from_yookassa_payment_canceled(
     client: TestClient,
     authorized_user_id: int,
     yookassa_credentials: str,
-    pending_subscription_payment: SubscriptionPayment,
+    pending_subscription_payment: ManualSubscriptionPayment,
     yookassa_retrieve_payment_mock: Route,
     is_permission_revoked: bool,
     existing_auto_renewal: AutoRenewal | None,
@@ -347,7 +348,7 @@ async def test_handling_event_from_yookassa_payment_already_completed(
     client: TestClient,
     authorized_user_id: int,
     yookassa_credentials: str,
-    completed_subscription_payment: SubscriptionPayment,
+    completed_subscription_payment: ManualSubscriptionPayment,
     event_type: YooKassaEventType,
     yookassa_payment_factory: type[BaseModelFactory[Any]],
 ) -> None:
@@ -375,7 +376,7 @@ async def test_handling_event_from_yookassa_payment_already_completed(
     )
 
     async with active_session():
-        payment = await SubscriptionPayment.find_first_by_id(
+        payment = await ManualSubscriptionPayment.find_first_by_id(
             completed_subscription_payment.id
         )
         assert payment is not None
@@ -426,7 +427,7 @@ async def test_handling_event_from_yookassa_invalid_payment_status(
     client: TestClient,
     authorized_user_id: int,
     yookassa_credentials: str,
-    pending_subscription_payment: SubscriptionPayment,
+    pending_subscription_payment: ManualSubscriptionPayment,
     yookassa_retrieve_payment_mock: Route,
     yookassa_payment_factory: type[BaseModelFactory[Any]],
 ) -> None:

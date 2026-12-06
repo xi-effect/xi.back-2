@@ -11,10 +11,10 @@ from starlette.testclient import TestClient
 from app.common.config import settings
 from app.common.schemas.users_sch import DetailedUserSchema
 from app.common.utils.datetime import datetime_utc_now
-from app.subscriptions.models.payments_db import PaymentKind, SubscriptionPayment
-from app.subscriptions.routes.payments_rst import RECEIPT_ITEM_DESCRIPTION_TEMPLATE
+from app.subscriptions.models.payments_db import ManualSubscriptionPayment, PaymentKind
 from app.subscriptions.schemas.subscriptions_sch import SubscriptionPeriod
 from app.subscriptions.schemas.yookassa_sch import YooKassaPendingPaymentSchema
+from app.subscriptions.services.payments_svc import RECEIPT_ITEM_DESCRIPTION_TEMPLATE
 from tests.common.active_session import ActiveSession
 from tests.common.assert_contains_ext import assert_response
 from tests.common.respx_ext import assert_last_httpx_request
@@ -76,13 +76,13 @@ async def test_subscription_payment_creation(
 
     payment_id: UUID = assert_response(
         authorized_client.post(
-            "/api/protected/subscription-service/users/current/subscription-payments/",
+            "/api/protected/subscription-service/users/current/manual-subscription-payments/",
             json={"period": period, "should_auto_renew": should_auto_renew},
         ),
         expected_code=status.HTTP_201_CREATED,
         expected_json={
             "id": UUID,
-            "kind": PaymentKind.SUBSCRIPTION,
+            "kind": PaymentKind.MANUAL_SUBSCRIPTION,
             "provider_payment_id": yookassa_payment.id,
             "created_at": datetime_utc_now(),
             "amount_roubles": amount_roubles,
@@ -94,11 +94,11 @@ async def test_subscription_payment_creation(
     ).json()["id"]
 
     async with active_session():
-        payment = await SubscriptionPayment.find_first_by_id(payment_id)
+        payment = await ManualSubscriptionPayment.find_first_by_id(payment_id)
         assert payment is not None
         assert_contains(
             payment,
-            {"user_id": authorized_user_id, "kind": PaymentKind.SUBSCRIPTION},
+            {"user_id": authorized_user_id, "kind": PaymentKind.MANUAL_SUBSCRIPTION},
         )
         await payment.delete()
 
@@ -147,7 +147,7 @@ async def test_subscription_payment_creation(
 
 async def test_payment_retrieving(
     authorized_client: TestClient,
-    parametrized_subscription_payment: SubscriptionPayment,
+    parametrized_subscription_payment: ManualSubscriptionPayment,
 ) -> None:
     assert_response(
         authorized_client.get(
@@ -155,14 +155,14 @@ async def test_payment_retrieving(
             f"/payments/{parametrized_subscription_payment.id}/",
         ),
         expected_json=repackage_json(
-            SubscriptionPayment.ResponseSchema, parametrized_subscription_payment
+            ManualSubscriptionPayment.ResponseSchema, parametrized_subscription_payment
         ),
     )
 
 
 async def test_payment_retrieving_access_denied(
     outsider_client: TestClient,
-    pending_subscription_payment: SubscriptionPayment,
+    pending_subscription_payment: ManualSubscriptionPayment,
 ) -> None:
     assert_response(
         outsider_client.get(

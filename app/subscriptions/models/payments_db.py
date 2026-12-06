@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 from pydantic import AwareDatetime, Field
 from pydantic_marshals.sqlalchemy import MappedModel
-from sqlalchemy import DateTime, Enum, Index, String, Text, select, update
+from sqlalchemy import DateTime, Enum, Index, String, Text, update
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.common.config import Base
@@ -14,7 +14,8 @@ from app.common.utils.datetime import datetime_utc_now
 
 
 class PaymentKind(StrEnum):
-    SUBSCRIPTION = auto()
+    MANUAL_SUBSCRIPTION = auto()
+    AUTOMATIC_SUBSCRIPTION = auto()
 
 
 class Payment(Base):
@@ -34,6 +35,7 @@ class Payment(Base):
     __mapper_args__ = {
         "polymorphic_on": kind,
         "polymorphic_abstract": True,
+        "with_polymorphic": "*",
     }
 
     ResponseSchema = MappedModel.create(
@@ -44,23 +46,17 @@ class Payment(Base):
         ]
     )
 
-    @classmethod
-    async def is_present_by_id(cls, payment_id: UUID) -> bool:
-        return await db.is_present(select(cls).filter_by(id=payment_id))
-
 
 class SubscriptionPayment(Payment):
     __tablename__ = None
 
     __mapper_args__ = {
-        "polymorphic_identity": PaymentKind.SUBSCRIPTION,
-        "polymorphic_load": "inline",
+        "polymorphic_abstract": True,
     }
 
     provider_payment_id: Mapped[str] = mapped_column(String(50), nullable=True)
     amount_roubles: Mapped[int] = mapped_column(nullable=True)
     subscription_days: Mapped[int] = mapped_column(nullable=True)
-    confirmation_url: Mapped[str] = mapped_column(Text, nullable=True)
     cancellation_reason: Mapped[str | None] = mapped_column(String(100), default=None)
 
     ResponseSchema = MappedModel.create(
@@ -69,12 +65,8 @@ class SubscriptionPayment(Payment):
             provider_payment_id,
             amount_roubles,
             subscription_days,
-            confirmation_url,
             cancellation_reason,
         ],
-        extra_fields={
-            "kind": (Literal[PaymentKind.SUBSCRIPTION], PaymentKind.SUBSCRIPTION)
-        },
     )
 
     @classmethod
@@ -96,6 +88,47 @@ class SubscriptionPayment(Payment):
         return (await db.session.execute(stmt)).scalar_one_or_none()
 
 
+class ManualSubscriptionPayment(SubscriptionPayment):
+    __tablename__ = None
+
+    __mapper_args__ = {
+        "polymorphic_identity": PaymentKind.MANUAL_SUBSCRIPTION,
+        "polymorphic_load": "inline",
+    }
+
+    confirmation_url: Mapped[str] = mapped_column(Text, nullable=True)
+
+    ResponseSchema = MappedModel.create(
+        bases=[SubscriptionPayment.ResponseSchema],
+        columns=[confirmation_url],
+        extra_fields={
+            "kind": (
+                Literal[PaymentKind.MANUAL_SUBSCRIPTION],
+                PaymentKind.MANUAL_SUBSCRIPTION,
+            )
+        },
+    )
+
+
+class AutomaticSubscriptionPayment(SubscriptionPayment):
+    __tablename__ = None
+
+    __mapper_args__ = {
+        "polymorphic_identity": PaymentKind.AUTOMATIC_SUBSCRIPTION,
+        "polymorphic_load": "inline",
+    }
+
+    ResponseSchema = MappedModel.create(
+        bases=[SubscriptionPayment.ResponseSchema],
+        extra_fields={
+            "kind": (
+                Literal[PaymentKind.AUTOMATIC_SUBSCRIPTION],
+                PaymentKind.AUTOMATIC_SUBSCRIPTION,
+            )
+        },
+    )
+
+
 # declared outside the class, because STI doesn't support indexes on child classes
 Index(
     "unique_index_subscription_payments_provider_payment_id",
@@ -104,8 +137,9 @@ Index(
 )
 
 
-AnyPayment = SubscriptionPayment
+AnyPayment = ManualSubscriptionPayment | AutomaticSubscriptionPayment
 AnyPaymentResponseSchema = Annotated[
-    SubscriptionPayment.ResponseSchema,
+    ManualSubscriptionPayment.ResponseSchema
+    | AutomaticSubscriptionPayment.ResponseSchema,
     Field(discriminator="kind"),
 ]
