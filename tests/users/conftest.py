@@ -45,7 +45,7 @@ async def session_factory(
 
 @pytest.fixture()
 async def user_data() -> AnyJSON:
-    return factories.UserInputFactory.build_json()
+    return factories.UserInputV2Factory.build_json()
 
 
 @pytest.fixture()
@@ -128,7 +128,7 @@ def authorized_client(
 
 @pytest.fixture()
 async def other_user_data() -> AnyJSON:
-    return factories.UserInputFactory.build_json()
+    return factories.UserInputV2Factory.build_json()
 
 
 @pytest.fixture()
@@ -176,7 +176,7 @@ async def deleted_user_id(
     active_session: ActiveSession,
     user_factory: Factory[User],
 ) -> int:
-    user = await user_factory(**factories.UserInputFactory.build_json())
+    user = await user_factory(**factories.UserInputV2Factory.build_json())
     async with active_session():
         await user.delete()
     return user.id

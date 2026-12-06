@@ -17,12 +17,7 @@ from app.users.config import (
 from app.users.models.sessions_db import Session
 from app.users.models.users_db import User
 from app.users.utils.authorization import add_session_to_response
-from app.users.utils.users import (
-    UserEmailResponses,
-    UsernameResponses,
-    is_email_unique,
-    is_username_unique,
-)
+from app.users.utils.users import UserEmailResponses, is_email_unique
 
 router = APIRouterExt(tags=["reglog"])
 
@@ -39,20 +34,18 @@ CrossSiteMode = Annotated[bool, Depends(is_cross_site_mode)]
 
 
 @router.post(
-    path="/signup/",
+    path="/v2/signup/",
     response_model=User.FullSchema,
-    responses=Responses.chain(UsernameResponses, UserEmailResponses),
+    responses=UserEmailResponses.responses(),
     summary="Register a new account",
 )
-async def signup(
-    data: User.InputSchema,
+async def signup_v2(
+    data: User.InputV2Schema,
     is_cross_site: CrossSiteMode,
     response: Response,
 ) -> User:
     if not await is_email_unique(data.email):
         raise UserEmailResponses.EMAIL_IN_USE
-    if not await is_username_unique(data.username):
-        raise UsernameResponses.USERNAME_IN_USE
 
     user = await User.create(**data.model_dump())
 

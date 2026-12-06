@@ -127,8 +127,7 @@ async def test_email_confirmation(
     async with active_session() as session:
         session.add(user)
         await session.refresh(user)
-
-        assert user.onboarding_stage is OnboardingStage.USER_INFORMATION
+        assert user.onboarding_stage is OnboardingStage.DEFAULT_LAYOUT
 
 
 async def test_email_confirmation_email_already_confirmed(

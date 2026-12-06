@@ -21,7 +21,6 @@ password_reset_token_generator = TokenGenerator(randomness=40, length=50)
 
 class OnboardingStage(StrEnum):
     EMAIL_CONFIRMATION = "email-confirmation"
-    USER_INFORMATION = "user-information"
     DEFAULT_LAYOUT = "default-layout"
     TRAINING = "training"
     COMPLETED = "completed"
@@ -50,12 +49,8 @@ class User(Base):
     )
 
     email: Mapped[str] = mapped_column(String(100))
-    username: Mapped[str] = mapped_column(String(30))
     password: Mapped[str] = mapped_column(String(100))
-    display_name: Mapped[str] = mapped_column(
-        String(30),
-        default=lambda context: context.get_current_parameters()["username"],
-    )
+    display_name: Mapped[str] = mapped_column(String(30))
 
     default_layout: Mapped[str | None] = mapped_column(String(10), default=None)
     theme: Mapped[str] = mapped_column(String(10), default="system")
@@ -76,10 +71,7 @@ class User(Base):
         default=datetime_utc_now,
     )
 
-    __table_args__ = (
-        Index("hash_index_users_username", username, postgresql_using="hash"),
-        Index("hash_index_users_email", email, postgresql_using="hash"),
-    )
+    __table_args__ = (Index("hash_index_users_email", email, postgresql_using="hash"),)
 
     EmailType = Annotated[
         str,
@@ -95,21 +87,18 @@ class User(Base):
         str,
         StringConstraints(strip_whitespace=True, min_length=2, max_length=30),
     ]
-    UsernameType = Annotated[str, StringConstraints(pattern="^[a-z0-9_.]{4,30}$")]
 
     EmailSchema = MappedModel.create(columns=[(email, EmailType)])
-    InputSchema = EmailSchema.extend(
+    InputV2Schema = EmailSchema.extend(
         columns=[
-            (username, UsernameType),
+            (display_name, DisplayNameType),
             (password, PasswordType),
         ]
     )
     PasswordSchema = MappedModel.create(columns=[password])
     CredentialsSchema = EmailSchema.extend(columns=[password])
-    UserProfileSchema = MappedModel.create(columns=[id, username, display_name])
     SettingsSchema = MappedModel.create(
         columns=[
-            (username, UsernameType),
             (display_name, DisplayNameType),
             default_layout,
             theme,
@@ -127,8 +116,8 @@ class User(Base):
             onboarding_stage,
         ]
     )
-    PatchMUBSchema = InputSchema.extend(
-        columns=[(display_name, DisplayNameType), theme, language, onboarding_stage]
+    PatchMUBSchema = InputV2Schema.extend(
+        columns=[theme, language, onboarding_stage]
     ).as_patch()
 
     @classmethod

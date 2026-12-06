@@ -20,13 +20,10 @@ VALID_TRANSITIONS_BY_MODE: dict[
     TransitionMode, set[tuple[OnboardingStage, OnboardingStage]]
 ] = {
     TransitionMode.FORWARDS: {
-        (OnboardingStage.USER_INFORMATION, OnboardingStage.DEFAULT_LAYOUT),
         (OnboardingStage.DEFAULT_LAYOUT, OnboardingStage.TRAINING),
         (OnboardingStage.TRAINING, OnboardingStage.COMPLETED),
     },
-    TransitionMode.BACKWARDS: {
-        (OnboardingStage.DEFAULT_LAYOUT, OnboardingStage.USER_INFORMATION),
-    },
+    TransitionMode.BACKWARDS: set(),
 }
 
 

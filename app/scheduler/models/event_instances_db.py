@@ -199,6 +199,9 @@ class RepeatedEventInstance(EventInstance):
         default=None,
     )
 
+    PatchSchema = MappedModel.create(
+        columns=[name_override, description_override]
+    ).as_patch()
     StandaloneResponseSchema = MappedModel.create(
         bases=[EventInstance.StandaloneResponseSchema],
         columns=[
