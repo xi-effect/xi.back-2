@@ -11,7 +11,7 @@ from starlette.testclient import TestClient
 from app.common.config import settings
 from app.common.schemas.users_sch import DetailedUserSchema
 from app.common.utils.datetime import datetime_utc_now
-from app.subscriptions.models.payments_db import Payment
+from app.subscriptions.models.payments_db import PaymentKind, SubscriptionPayment
 from app.subscriptions.routes.payments_rst import RECEIPT_ITEM_DESCRIPTION_TEMPLATE
 from app.subscriptions.schemas.subscriptions_sch import SubscriptionPeriod
 from app.subscriptions.schemas.yookassa_sch import YooKassaPendingPaymentSchema
@@ -50,12 +50,12 @@ pytestmark = pytest.mark.anyio
     ],
 )
 @freeze_time()
-async def test_payment_creation(
+async def test_subscription_payment_creation(
     active_session: ActiveSession,
+    authorized_client: TestClient,
     users_internal_respx_mock: MockRouter,
     yookassa_respx_mock: MockRouter,
     authorized_user_id: int,
-    authorized_client: TestClient,
     yookassa_credentials: str,
     period: SubscriptionPeriod,
     amount_roubles: int,
@@ -76,12 +76,13 @@ async def test_payment_creation(
 
     payment_id: UUID = assert_response(
         authorized_client.post(
-            "/api/protected/subscription-service/users/current/payments/",
+            "/api/protected/subscription-service/users/current/subscription-payments/",
             json={"period": period, "should_auto_renew": should_auto_renew},
         ),
         expected_code=status.HTTP_201_CREATED,
         expected_json={
             "id": UUID,
+            "kind": PaymentKind.SUBSCRIPTION,
             "provider_payment_id": yookassa_payment.id,
             "created_at": datetime_utc_now(),
             "amount_roubles": amount_roubles,
@@ -93,9 +94,12 @@ async def test_payment_creation(
     ).json()["id"]
 
     async with active_session():
-        payment = await Payment.find_first_by_id(payment_id)
+        payment = await SubscriptionPayment.find_first_by_id(payment_id)
         assert payment is not None
-        assert_contains(payment, {"user_id": authorized_user_id})
+        assert_contains(
+            payment,
+            {"user_id": authorized_user_id, "kind": PaymentKind.SUBSCRIPTION},
+        )
         await payment.delete()
 
     assert_last_httpx_request(
@@ -143,25 +147,27 @@ async def test_payment_creation(
 
 async def test_payment_retrieving(
     authorized_client: TestClient,
-    parametrized_payment: Payment,
+    parametrized_subscription_payment: SubscriptionPayment,
 ) -> None:
     assert_response(
         authorized_client.get(
             "/api/protected/subscription-service/users/current"
-            f"/payments/{parametrized_payment.id}/",
+            f"/payments/{parametrized_subscription_payment.id}/",
         ),
-        expected_json=repackage_json(Payment.ResponseSchema, parametrized_payment),
+        expected_json=repackage_json(
+            SubscriptionPayment.ResponseSchema, parametrized_subscription_payment
+        ),
     )
 
 
 async def test_payment_retrieving_access_denied(
     outsider_client: TestClient,
-    pending_payment: Payment,
+    pending_subscription_payment: SubscriptionPayment,
 ) -> None:
     assert_response(
         outsider_client.get(
             "/api/protected/subscription-service/users/current"
-            f"/payments/{pending_payment.id}/",
+            f"/payments/{pending_subscription_payment.id}/",
         ),
         expected_code=status.HTTP_403_FORBIDDEN,
         expected_json={"detail": "Payment access denied"},
@@ -170,12 +176,12 @@ async def test_payment_retrieving_access_denied(
 
 async def test_payment_retrieving_not_finding(
     authorized_client: TestClient,
-    deleted_payment_id: UUID,
+    deleted_subscription_payment_id: UUID,
 ) -> None:
     assert_response(
         authorized_client.get(
             "/api/protected/subscription-service/users/current"
-            f"/payments/{deleted_payment_id}/",
+            f"/payments/{deleted_subscription_payment_id}/",
         ),
         expected_code=status.HTTP_404_NOT_FOUND,
         expected_json={"detail": "Payment not found"},

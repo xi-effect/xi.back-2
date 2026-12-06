@@ -156,15 +156,17 @@ class PromocodeBatchGenerationRequestFactory(
         return cls.__faker__.random_int(min=2, max=5)
 
 
-class StoredPaymentInputSchema(BaseModel):
+class StoredSubscriptionPaymentInputSchema(BaseModel):
     provider_payment_id: str
     amount_roubles: int
     subscription_days: int
     confirmation_url: str
 
 
-class StoredPaymentInputFactory(BaseModelFactory[StoredPaymentInputSchema]):
-    __model__ = StoredPaymentInputSchema
+class StoredSubscriptionPaymentInputFactory(
+    BaseModelFactory[StoredSubscriptionPaymentInputSchema]
+):
+    __model__ = StoredSubscriptionPaymentInputSchema
 
     provider_payment_id = Use(BaseModelFactory.__faker__.uuid4)
     confirmation_url = Use(BaseModelFactory.__faker__.url)

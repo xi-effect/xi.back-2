@@ -5,7 +5,7 @@ from app.common.fastapi_ext import APIRouterExt
 from app.common.schemas.subscriptions_sch import UserPlanUpdateEventSchema
 from app.subscriptions.config import yookassa_client
 from app.subscriptions.models.auto_renewals_db import AutoRenewal
-from app.subscriptions.models.payments_db import Payment
+from app.subscriptions.models.payments_db import Payment, SubscriptionPayment
 from app.subscriptions.models.subscriptions_db import Subscription
 from app.subscriptions.schemas.yookassa_sch import (
     YooKassaCanceledPaymentSchema,
@@ -27,7 +27,7 @@ async def handle_succeeded_payment(
     yookassa_payment: YooKassaSucceededPaymentSchema,
 ) -> None:
     payment_id = yookassa_payment.metadata.payment_id
-    payment = await Payment.find_and_complete_by_id(payment_id=payment_id)
+    payment = await SubscriptionPayment.find_and_complete_by_id(payment_id=payment_id)
     if payment is None:
         if not await Payment.is_present_by_id(payment_id=payment_id):
             raise SucceededPaymentNotFoundException(payment_id)
@@ -62,7 +62,7 @@ async def handle_canceled_payment(
     yookassa_payment: YooKassaCanceledPaymentSchema,
 ) -> None:
     cancellation_reason: str = yookassa_payment.cancellation_details.reason
-    payment = await Payment.find_and_complete_by_id(
+    payment = await SubscriptionPayment.find_and_complete_by_id(
         payment_id=yookassa_payment.metadata.payment_id,
         cancellation_reason=cancellation_reason,
     )
