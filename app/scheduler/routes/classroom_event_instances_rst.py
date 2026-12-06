@@ -222,6 +222,36 @@ async def retrieve_detailed_repeated_classroom_event_instance(
 @router.put(
     path=(
         "/roles/tutor/classrooms/{classroom_id}"
+        "/repetition-modes/{repetition_mode_id}"
+        "/instances/{instance_index}"
+        "/meta/"
+    ),
+    status_code=status.HTTP_204_NO_CONTENT,  # TODO (170) response schema
+    summary="Update metadata of any classroom event instance in a repetition mode by id and index",
+)
+async def update_repeated_classroom_event_instance_metadata(
+    repetition_mode: MyClassroomRepetitionModeByIDs,
+    instance_index: EventInstanceIndex,
+    data: RepeatedEventInstance.PatchSchema,
+) -> None:
+    # TODO (170) DRY (repeated in cancel_repeated_classroom_event_instance)
+    event_instance = await RepeatedEventInstance.find_by_repetition_mode_id_and_index(
+        repetition_mode_id=repetition_mode.id,
+        instance_index=instance_index,
+    )
+    if event_instance is None:
+        # TODO (170) generate the actual event instance and check it's not outside of the range
+        event_instance = await RepeatedEventInstance.create(
+            event_id=repetition_mode.event_id,
+            repetition_mode_id=repetition_mode.id,
+            instance_index=instance_index,
+        )
+    event_instance.update(**data.model_dump(exclude_defaults=True))
+
+
+@router.put(
+    path=(
+        "/roles/tutor/classrooms/{classroom_id}"
         "/event-instances/{event_instance_id}"
         "/time-slot/"
     ),
