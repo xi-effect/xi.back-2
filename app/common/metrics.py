@@ -42,6 +42,8 @@ class PythonHeapMetricsCollector(Collector):
             for type_name, count in object_counts_by_type.items()
             if type_name not in common_type_names
         )
+        if other_count == 0:
+            return dict(common_types)
         return {**dict(common_types), self.other_type_label: other_count}
 
     def _refresh_heap_snapshot_if_expired(self) -> None:
