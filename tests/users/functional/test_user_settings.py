@@ -10,14 +10,10 @@ from app.users.models.users_db import User
 from tests.common.active_session import ActiveSession
 from tests.common.assert_contains_ext import assert_response
 from tests.common.types import AnyJSON
-from tests.users.utils import generate_username
 
 pytestmark = pytest.mark.anyio
 
 
-@pytest.mark.parametrize(
-    "pass_username", [False, True], ids=["no_username", "with_username"]
-)
 @pytest.mark.parametrize(
     "pass_display_name", [False, True], ids=["no_display_name", "with_display_name"]
 )
@@ -34,15 +30,12 @@ async def test_user_settings_updating(
     faker: Faker,
     authorized_client: TestClient,
     user_full_data: AnyJSON,
-    pass_username: bool,
     pass_display_name: bool,
     pass_theme: bool,
     pass_language: bool,
     pass_default_layout: bool,
 ) -> None:
     update_data: AnyJSON = {}
-    if pass_username:
-        update_data["username"] = generate_username()
     if pass_display_name:
         update_data["display_name"] = faker.name()
     if pass_theme:
@@ -57,42 +50,6 @@ async def test_user_settings_updating(
             "/api/protected/user-service/users/current/", json=update_data
         ),
         expected_json={**user_full_data, **update_data},
-    )
-
-
-async def test_user_settings_updating_conflict(
-    authorized_client: TestClient,
-    other_user: User,
-) -> None:
-    assert_response(
-        authorized_client.patch(
-            "/api/protected/user-service/users/current/",
-            json={"username": other_user.username},
-        ),
-        expected_code=status.HTTP_409_CONFLICT,
-        expected_json={"detail": "Username already in use"},
-    )
-
-
-async def test_user_settings_updating_invalid_username(
-    authorized_client: TestClient,
-) -> None:
-    invalid_username: str = rstr.xeger("^[^a-z0-9_.]{4,30}$")
-
-    assert_response(
-        authorized_client.patch(
-            "/api/protected/user-service/users/current/",
-            json={"username": invalid_username},
-        ),
-        expected_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        expected_json={
-            "detail": [
-                {
-                    "type": "string_pattern_mismatch",
-                    "loc": ["body", "username"],
-                }
-            ],
-        },
     )
 
 

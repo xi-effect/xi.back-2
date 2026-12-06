@@ -6,14 +6,12 @@ from app.users.models.users_db import User
 from app.users.routes.user_flags_rst import UserFlagValueSchema
 from app.users.routes.user_storage_items_rst import UserStorageItemValueSchema
 from tests.common.polyfactory_ext import BaseModelFactory, BasePatchModelFactory
-from tests.users.utils import generate_username
 
 
-class UserInputFactory(BaseModelFactory[User.InputSchema]):
-    __model__ = User.InputSchema
+class UserCredentialsFactory(BaseModelFactory[User.CredentialsSchema]):
+    __model__ = User.CredentialsSchema
 
     email = Use(BaseModelFactory.__faker__.email)
-    username = Use(generate_username)
     password = Use(BaseModelFactory.__faker__.password)
 
 
@@ -29,7 +27,6 @@ class UserFullPatchFactory(BasePatchModelFactory[User.PatchMUBSchema]):
     __model__ = User.PatchMUBSchema
 
     email = Use(BaseModelFactory.__faker__.email)
-    username = Use(generate_username)
     password = Use(BaseModelFactory.__faker__.password)
 
 

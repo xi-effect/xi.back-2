@@ -1,7 +1,6 @@
 from http.cookiejar import Cookie
 
 import pytest
-import rstr
 from httpx import Response
 from pydantic_marshals.contains import TypeChecker, assert_contains
 
@@ -9,10 +8,6 @@ from app.common.config import settings
 from app.users.models.sessions_db import Session
 from app.users.models.users_db import User
 from app.users.utils.authorization import AUTH_COOKIE_NAME
-
-
-def generate_username() -> str:
-    return rstr.xeger("^[a-z0-9_.]{4,30}$")
 
 
 async def get_db_user(user: User) -> User:
