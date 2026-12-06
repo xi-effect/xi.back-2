@@ -9,7 +9,6 @@ from app.users.dependencies.password_protected_dep import PasswordProtected
 from app.users.dependencies.users_dep import AuthorizedUser
 from app.users.models.sessions_db import Session
 from app.users.models.users_db import User
-from app.users.utils.users import UsernameResponses, is_username_unique
 
 router = APIRouterExt(tags=["current user"])
 
@@ -26,12 +25,9 @@ async def get_user_data(user: AuthorizedUser) -> User:
 @router.patch(
     path="/users/current/",
     response_model=User.FullSchema,
-    responses=UsernameResponses.responses(),
     summary="Update current user's settings",
 )
 async def patch_user_data(data: User.SettingsPatchSchema, user: AuthorizedUser) -> User:
-    if not await is_username_unique(data.username, user.username):
-        raise UsernameResponses.USERNAME_IN_USE
     user.update(**data.model_dump(exclude_defaults=True))
     return user
 
