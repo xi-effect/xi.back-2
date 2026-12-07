@@ -10,12 +10,18 @@ from app.common.config import settings
 from app.common.dependencies.authorization_dep import ProxyAuthData
 from app.common.utils.datetime import datetime_utc_now
 from app.subscriptions.models.auto_renewals_db import AutoRenewal
-from app.subscriptions.models.payments_db import Payment, SubscriptionPayment
+from app.subscriptions.models.payments_db import (
+    AnyPayment,
+    AutomaticSubscriptionPayment,
+    ManualSubscriptionPayment,
+    Payment,
+)
 from app.subscriptions.models.promocodes_db import Promocode
 from app.subscriptions.models.subscriptions_db import Subscription
 from app.subscriptions.services.plans_svc import FREE_PLAN, PRO_PLAN
 from tests.common.active_session import ActiveSession
 from tests.common.types import AnyJSON, PytestRequest
+from tests.common.utils import repackage_json
 from tests.factories import ProxyAuthDataFactory
 from tests.subscriptions import factories
 
@@ -180,13 +186,13 @@ def yookassa_credentials() -> str:
 
 
 @pytest.fixture()
-async def pending_subscription_payment(
+async def pending_manual_subscription_payment(
     active_session: ActiveSession, authorized_user_id: int
-) -> AsyncIterator[SubscriptionPayment]:
+) -> AsyncIterator[ManualSubscriptionPayment]:
     async with active_session():
-        payment = await SubscriptionPayment.create(
+        payment = await ManualSubscriptionPayment.create(
             user_id=authorized_user_id,
-            **factories.StoredSubscriptionPaymentInputFactory.build_python(),
+            **factories.StoredManualSubscriptionPaymentInputFactory.build_python(),
         )
 
     yield payment
@@ -196,14 +202,14 @@ async def pending_subscription_payment(
 
 
 @pytest.fixture()
-async def completed_subscription_payment(
+async def completed_manual_subscription_payment(
     active_session: ActiveSession, authorized_user_id: int
-) -> AsyncIterator[SubscriptionPayment]:
+) -> AsyncIterator[ManualSubscriptionPayment]:
     async with active_session():
-        payment = await SubscriptionPayment.create(
+        payment = await ManualSubscriptionPayment.create(
             user_id=authorized_user_id,
             completed_at=datetime_utc_now(),
-            **factories.StoredSubscriptionPaymentInputFactory.build_python(),
+            **factories.StoredManualSubscriptionPaymentInputFactory.build_python(),
         )
 
     yield payment
@@ -213,15 +219,15 @@ async def completed_subscription_payment(
 
 
 @pytest.fixture()
-async def cancelled_subscription_payment(
+async def cancelled_manual_subscription_payment(
     faker: Faker, active_session: ActiveSession, authorized_user_id: int
-) -> AsyncIterator[SubscriptionPayment]:
+) -> AsyncIterator[ManualSubscriptionPayment]:
     async with active_session():
-        payment = await SubscriptionPayment.create(
+        payment = await ManualSubscriptionPayment.create(
             user_id=authorized_user_id,
             completed_at=datetime_utc_now(),
             cancellation_reason=faker.sentence(),
-            **factories.StoredSubscriptionPaymentInputFactory.build_python(),
+            **factories.StoredManualSubscriptionPaymentInputFactory.build_python(),
         )
 
     yield payment
@@ -233,26 +239,156 @@ async def cancelled_subscription_payment(
 @pytest.fixture(
     params=[
         pytest.param(
-            lf("pending_subscription_payment"), id="pending_subscription_payment"
+            lf("pending_manual_subscription_payment"),
+            id="pending_manual_subscription_payment",
         ),
         pytest.param(
-            lf("completed_subscription_payment"), id="completed_subscription_payment"
+            lf("completed_manual_subscription_payment"),
+            id="completed_manual_subscription_payment",
         ),
         pytest.param(
-            lf("cancelled_subscription_payment"), id="cancelled_subscription_payment"
+            lf("cancelled_manual_subscription_payment"),
+            id="cancelled_manual_subscription_payment",
         ),
     ],
 )
-def parametrized_subscription_payment(
-    request: PytestRequest[SubscriptionPayment],
-) -> SubscriptionPayment:
+def parametrized_manual_subscription_payment(
+    request: PytestRequest[ManualSubscriptionPayment],
+) -> ManualSubscriptionPayment:
     return request.param
 
 
 @pytest.fixture()
-async def deleted_subscription_payment_id(
-    active_session: ActiveSession, pending_subscription_payment: SubscriptionPayment
+async def pending_automatic_subscription_payment(
+    active_session: ActiveSession, authorized_user_id: int
+) -> AsyncIterator[AutomaticSubscriptionPayment]:
+    async with active_session():
+        payment = await AutomaticSubscriptionPayment.create(
+            user_id=authorized_user_id,
+            **factories.StoredAutomaticSubscriptionPaymentInputFactory.build_python(),
+        )
+
+    yield payment
+
+    async with active_session():
+        await Payment.delete_by_kwargs(id=payment.id)
+
+
+@pytest.fixture()
+async def completed_automatic_subscription_payment(
+    active_session: ActiveSession, authorized_user_id: int
+) -> AsyncIterator[AutomaticSubscriptionPayment]:
+    async with active_session():
+        payment = await AutomaticSubscriptionPayment.create(
+            user_id=authorized_user_id,
+            completed_at=datetime_utc_now(),
+            **factories.StoredAutomaticSubscriptionPaymentInputFactory.build_python(),
+        )
+
+    yield payment
+
+    async with active_session():
+        await Payment.delete_by_kwargs(id=payment.id)
+
+
+@pytest.fixture()
+async def cancelled_automatic_subscription_payment(
+    faker: Faker, active_session: ActiveSession, authorized_user_id: int
+) -> AsyncIterator[AutomaticSubscriptionPayment]:
+    async with active_session():
+        payment = await AutomaticSubscriptionPayment.create(
+            user_id=authorized_user_id,
+            completed_at=datetime_utc_now(),
+            cancellation_reason=faker.sentence(),
+            **factories.StoredAutomaticSubscriptionPaymentInputFactory.build_python(),
+        )
+
+    yield payment
+
+    async with active_session():
+        await Payment.delete_by_kwargs(id=payment.id)
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(
+            lf("pending_automatic_subscription_payment"),
+            id="pending_automatic_subscription_payment",
+        ),
+        pytest.param(
+            lf("completed_automatic_subscription_payment"),
+            id="completed_automatic_subscription_payment",
+        ),
+        pytest.param(
+            lf("cancelled_automatic_subscription_payment"),
+            id="cancelled_automatic_subscription_payment",
+        ),
+    ],
+)
+def parametrized_automatic_subscription_payment(
+    request: PytestRequest[AutomaticSubscriptionPayment],
+) -> AutomaticSubscriptionPayment:
+    return request.param
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(
+            lf("pending_manual_subscription_payment"),
+            id="manual_subscription_payment",
+        ),
+        pytest.param(
+            lf("pending_automatic_subscription_payment"),
+            id="automatic_subscription_payment",
+        ),
+    ],
+)
+def parametrized_pending_payment(request: PytestRequest[AnyPayment]) -> AnyPayment:
+    return request.param
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(
+            lf("completed_manual_subscription_payment"),
+            id="manual_subscription_payment",
+        ),
+        pytest.param(
+            lf("completed_automatic_subscription_payment"),
+            id="automatic_subscription_payment",
+        ),
+    ],
+)
+def parametrized_completed_payment(request: PytestRequest[AnyPayment]) -> AnyPayment:
+    return request.param
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(
+            lf("parametrized_manual_subscription_payment"),
+            id="manual_subscription_payment",
+        ),
+        pytest.param(
+            lf("parametrized_automatic_subscription_payment"),
+            id="automatic_subscription_payment",
+        ),
+    ],
+)
+def parametrized_payment(request: PytestRequest[AnyPayment]) -> AnyPayment:
+    return request.param
+
+
+@pytest.fixture()
+def parametrized_payment_data(parametrized_payment: AnyPayment) -> AnyJSON:
+    return repackage_json(parametrized_payment.ResponseSchema, parametrized_payment)
+
+
+@pytest.fixture()
+async def deleted_payment_id(
+    active_session: ActiveSession,
+    parametrized_pending_payment: AnyPayment,
 ) -> UUID:
     async with active_session():
-        await pending_subscription_payment.delete()
-    return pending_subscription_payment.id
+        await parametrized_pending_payment.delete()
+    return parametrized_pending_payment.id

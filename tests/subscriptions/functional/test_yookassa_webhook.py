@@ -16,7 +16,7 @@ from starlette.testclient import TestClient
 from app.common.schemas.subscriptions_sch import PaidPlanKind, UserPlanUpdateEventSchema
 from app.common.utils.datetime import datetime_utc_now
 from app.subscriptions.models.auto_renewals_db import AutoRenewal
-from app.subscriptions.models.payments_db import SubscriptionPayment
+from app.subscriptions.models.payments_db import AnyPayment, SubscriptionPayment
 from app.subscriptions.models.subscriptions_db import Subscription
 from app.subscriptions.routes.yookassa_webhook_rst import (
     PERMISSION_REVOKED_REASON,
@@ -45,10 +45,11 @@ pytestmark = pytest.mark.anyio
 
 @pytest.fixture()
 def yookassa_retrieve_payment_mock(
-    yookassa_respx_mock: MockRouter, pending_subscription_payment: SubscriptionPayment
+    yookassa_respx_mock: MockRouter,
+    parametrized_pending_payment: AnyPayment,
 ) -> Route:
     return yookassa_respx_mock.get(
-        path=f"/payments/{pending_subscription_payment.provider_payment_id}"
+        path=f"/payments/{parametrized_pending_payment.provider_payment_id}"
     )
 
 
@@ -82,7 +83,7 @@ async def test_handling_event_from_yookassa_payment_succeeded(
     authorized_user_id: int,
     publish_user_plan_update_mock: AsyncMock,
     yookassa_credentials: str,
-    pending_subscription_payment: SubscriptionPayment,
+    parametrized_pending_payment: AnyPayment,
     yookassa_retrieve_payment_mock: Route,
     existing_subscription: Subscription | None,
     subscription_extended_from: datetime | None,
@@ -103,7 +104,7 @@ async def test_handling_event_from_yookassa_payment_succeeded(
     yookassa_retrieve_payment_mock.respond(
         json=factories.YooKassaSucceededPaymentFactory.build_json(
             metadata=PaymentCorrelationSchema(
-                payment_id=pending_subscription_payment.id,
+                payment_id=parametrized_pending_payment.id,
                 auto_renewal_period=auto_renewal_period,
             ),
             payment_method=saved_yookassa_payment_method,
@@ -116,7 +117,7 @@ async def test_handling_event_from_yookassa_payment_succeeded(
             json=factories.YooKassaEventFactory.build_json(
                 event=YooKassaEventType.PAYMENT_SUCCEEDED,
                 object=factories.YooKassaEventObjectFactory.build(
-                    id=pending_subscription_payment.provider_payment_id
+                    id=parametrized_pending_payment.provider_payment_id
                 ),
             ),
         ),
@@ -124,10 +125,10 @@ async def test_handling_event_from_yookassa_payment_succeeded(
     )
 
     async with active_session() as session:
-        session.add(pending_subscription_payment)
-        await session.refresh(pending_subscription_payment)
+        session.add(parametrized_pending_payment)
+        await session.refresh(parametrized_pending_payment)
         assert_contains(
-            pending_subscription_payment,
+            parametrized_pending_payment,
             {"completed_at": datetime_utc_now(), "cancellation_reason": None},
         )
 
@@ -138,7 +139,7 @@ async def test_handling_event_from_yookassa_payment_succeeded(
             {
                 "plan_kind": PaidPlanKind.PRO,
                 "ends_at": (subscription_extended_from or datetime_utc_now())
-                + timedelta(days=pending_subscription_payment.subscription_days),
+                + timedelta(days=parametrized_pending_payment.subscription_days),
             },
         )
         if existing_subscription is None:
@@ -227,7 +228,7 @@ async def test_handling_event_from_yookassa_payment_canceled(
     client: TestClient,
     authorized_user_id: int,
     yookassa_credentials: str,
-    pending_subscription_payment: SubscriptionPayment,
+    parametrized_pending_payment: AnyPayment,
     yookassa_retrieve_payment_mock: Route,
     is_permission_revoked: bool,
     existing_auto_renewal: AutoRenewal | None,
@@ -239,7 +240,7 @@ async def test_handling_event_from_yookassa_payment_canceled(
     yookassa_payment: YooKassaCanceledPaymentSchema = (
         factories.YooKassaCanceledPaymentFactory.build(
             metadata=PaymentCorrelationSchema(
-                payment_id=pending_subscription_payment.id
+                payment_id=parametrized_pending_payment.id
             ),
             cancellation_details=YooKassaCancellationDetailsSchema(
                 reason=cancellation_reason
@@ -256,7 +257,7 @@ async def test_handling_event_from_yookassa_payment_canceled(
             json=factories.YooKassaEventFactory.build_json(
                 event=YooKassaEventType.PAYMENT_CANCELED,
                 object=factories.YooKassaEventObjectFactory.build(
-                    id=pending_subscription_payment.provider_payment_id
+                    id=parametrized_pending_payment.provider_payment_id
                 ),
             ),
         ),
@@ -264,10 +265,10 @@ async def test_handling_event_from_yookassa_payment_canceled(
     )
 
     async with active_session() as session:
-        session.add(pending_subscription_payment)
-        await session.refresh(pending_subscription_payment)
+        session.add(parametrized_pending_payment)
+        await session.refresh(parametrized_pending_payment)
         assert_contains(
-            pending_subscription_payment,
+            parametrized_pending_payment,
             {
                 "completed_at": datetime_utc_now(),
                 "cancellation_reason": cancellation_reason,
@@ -347,16 +348,16 @@ async def test_handling_event_from_yookassa_payment_already_completed(
     client: TestClient,
     authorized_user_id: int,
     yookassa_credentials: str,
-    completed_subscription_payment: SubscriptionPayment,
+    parametrized_completed_payment: AnyPayment,
     event_type: YooKassaEventType,
     yookassa_payment_factory: type[BaseModelFactory[Any]],
 ) -> None:
     yookassa_retrieve_payment_mock = yookassa_respx_mock.get(
-        path=f"/payments/{completed_subscription_payment.provider_payment_id}"
+        path=f"/payments/{parametrized_completed_payment.provider_payment_id}"
     ).respond(
         json=yookassa_payment_factory.build_json(
             metadata=PaymentCorrelationSchema(
-                payment_id=completed_subscription_payment.id
+                payment_id=parametrized_completed_payment.id
             )
         )
     )
@@ -367,7 +368,7 @@ async def test_handling_event_from_yookassa_payment_already_completed(
             json=factories.YooKassaEventFactory.build_json(
                 event=event_type,
                 object=factories.YooKassaEventObjectFactory.build(
-                    id=completed_subscription_payment.provider_payment_id
+                    id=parametrized_completed_payment.provider_payment_id
                 ),
             ),
         ),
@@ -376,13 +377,13 @@ async def test_handling_event_from_yookassa_payment_already_completed(
 
     async with active_session():
         payment = await SubscriptionPayment.find_first_by_id(
-            completed_subscription_payment.id
+            parametrized_completed_payment.id
         )
         assert payment is not None
         assert_contains(
             payment,
             {
-                "completed_at": completed_subscription_payment.completed_at,
+                "completed_at": parametrized_completed_payment.completed_at,
                 "cancellation_reason": None,
             },
         )
@@ -426,14 +427,14 @@ async def test_handling_event_from_yookassa_invalid_payment_status(
     client: TestClient,
     authorized_user_id: int,
     yookassa_credentials: str,
-    pending_subscription_payment: SubscriptionPayment,
+    parametrized_pending_payment: AnyPayment,
     yookassa_retrieve_payment_mock: Route,
     yookassa_payment_factory: type[BaseModelFactory[Any]],
 ) -> None:
     yookassa_retrieve_payment_mock.respond(
         json=yookassa_payment_factory.build_json(
             metadata=PaymentCorrelationSchema(
-                payment_id=pending_subscription_payment.id
+                payment_id=parametrized_pending_payment.id
             )
         )
     )
@@ -444,16 +445,16 @@ async def test_handling_event_from_yookassa_invalid_payment_status(
             json=factories.YooKassaEventFactory.build_json(
                 event=YooKassaEventType.PAYMENT_SUCCEEDED,
                 object=factories.YooKassaEventObjectFactory.build(
-                    id=pending_subscription_payment.provider_payment_id
+                    id=parametrized_pending_payment.provider_payment_id
                 ),
             ),
         )
 
     async with active_session() as session:
-        session.add(pending_subscription_payment)
-        await session.refresh(pending_subscription_payment)
+        session.add(parametrized_pending_payment)
+        await session.refresh(parametrized_pending_payment)
         assert_contains(
-            pending_subscription_payment,
+            parametrized_pending_payment,
             {"completed_at": None, "cancellation_reason": None},
         )
 
