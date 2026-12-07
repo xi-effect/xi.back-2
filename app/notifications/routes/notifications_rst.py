@@ -27,21 +27,20 @@ class RecipientNotificationResponseSchema(BaseModel):
     read_at: AwareDatetime | None
 
 
-def convert_recipient_notification(
+def get_recipient_notification_read_at(
     recipient_notification: RecipientNotification,
     recipient_notification_read_cutoff: RecipientNotificationReadCutoff | None,
-) -> RecipientNotificationResponseSchema:
-    cutoff_read_at: AwareDatetime | None = (
-        recipient_notification_read_cutoff.updated_at
-        if recipient_notification_read_cutoff is not None
-        and recipient_notification.notification.created_at
-        <= recipient_notification_read_cutoff.cutoff_at
-        else None
-    )
-    return RecipientNotificationResponseSchema(
-        notification=recipient_notification.notification,
-        read_at=recipient_notification.read_at or cutoff_read_at,
-    )
+) -> AwareDatetime | None:
+    if recipient_notification.read_at is not None:
+        return recipient_notification.read_at
+    if recipient_notification_read_cutoff is None:
+        return None
+    if (
+        recipient_notification.notification.created_at
+        > recipient_notification_read_cutoff.cutoff_at
+    ):
+        return None
+    return recipient_notification_read_cutoff.updated_at
 
 
 @router.post(
@@ -56,18 +55,18 @@ async def list_notifications(
     recipient_notification_read_cutoff = (
         await RecipientNotificationReadCutoff.find_first_by_id(auth_data.user_id)
     )
-    recipient_notifications = (
-        await RecipientNotification.find_paginated_by_recipient_user_id(
+    return (
+        RecipientNotificationResponseSchema(
+            notification=recipient_notification.notification,
+            read_at=get_recipient_notification_read_at(
+                recipient_notification=recipient_notification,
+                recipient_notification_read_cutoff=recipient_notification_read_cutoff,
+            ),
+        )
+        for recipient_notification in await RecipientNotification.find_paginated_by_recipient_user_id(
             recipient_user_id=auth_data.user_id,
             search_params=data,
         )
-    )
-    return (
-        convert_recipient_notification(
-            recipient_notification=recipient_notification,
-            recipient_notification_read_cutoff=recipient_notification_read_cutoff,
-        )
-        for recipient_notification in recipient_notifications
     )
 
 
