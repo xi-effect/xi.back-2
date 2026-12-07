@@ -11,6 +11,7 @@ from app.subscriptions.routes.promocodes_mub import (
 )
 from app.subscriptions.schemas.subscriptions_sch import SubscriptionPeriod
 from app.subscriptions.schemas.yookassa_sch import (
+    YooKassaBasePaymentSchema,
     YooKassaCanceledPaymentSchema,
     YooKassaEventObjectSchema,
     YooKassaEventSchema,
@@ -160,16 +161,37 @@ class StoredSubscriptionPaymentInputSchema(BaseModel):
     provider_payment_id: str
     amount_roubles: int
     subscription_days: int
+
+
+class StoredManualSubscriptionPaymentInputSchema(StoredSubscriptionPaymentInputSchema):
     confirmation_url: str
 
 
-class StoredSubscriptionPaymentInputFactory(
-    BaseModelFactory[StoredSubscriptionPaymentInputSchema]
+class StoredManualSubscriptionPaymentInputFactory(
+    BaseModelFactory[StoredManualSubscriptionPaymentInputSchema]
 ):
-    __model__ = StoredSubscriptionPaymentInputSchema
+    __model__ = StoredManualSubscriptionPaymentInputSchema
 
     provider_payment_id = Use(BaseModelFactory.__faker__.uuid4)
     confirmation_url = Use(BaseModelFactory.__faker__.url)
+
+
+class StoredAutomaticSubscriptionPaymentInputSchema(
+    StoredSubscriptionPaymentInputSchema
+):
+    pass
+
+
+class StoredAutomaticSubscriptionPaymentInputFactory(
+    BaseModelFactory[StoredAutomaticSubscriptionPaymentInputSchema]
+):
+    __model__ = StoredAutomaticSubscriptionPaymentInputSchema
+
+    provider_payment_id = Use(BaseModelFactory.__faker__.uuid4)
+
+
+class YooKassaBasePaymentFactory(BaseModelFactory[YooKassaBasePaymentSchema]):
+    __model__ = YooKassaBasePaymentSchema
 
 
 class YooKassaPendingPaymentFactory(BaseModelFactory[YooKassaPendingPaymentSchema]):
