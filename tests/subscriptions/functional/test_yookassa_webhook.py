@@ -21,7 +21,6 @@ from app.subscriptions.models.subscriptions_db import Subscription
 from app.subscriptions.routes.yookassa_webhook_rst import (
     PERMISSION_REVOKED_REASON,
     InvalidPaymentStatusException,
-    SucceededPaymentNotFoundException,
     UnexpectedYooKassaEventException,
 )
 from app.subscriptions.schemas.payments_sch import PaymentCorrelationSchema
@@ -34,7 +33,7 @@ from app.subscriptions.schemas.yookassa_sch import (
     YooKassaPaymentMethodSchema,
 )
 from tests.common.active_session import ActiveSession
-from tests.common.assert_contains_ext import assert_nodata_response
+from tests.common.assert_contains_ext import assert_nodata_response, assert_response
 from tests.common.polyfactory_ext import BaseModelFactory
 from tests.common.respx_ext import assert_last_httpx_request
 from tests.subscriptions import factories
@@ -187,11 +186,14 @@ async def test_handling_event_from_yookassa_payment_succeeded_payment_not_found(
         path=f"/payments/{yookassa_event.object.id}"
     ).respond(json=factories.YooKassaSucceededPaymentFactory.build_json())
 
-    with pytest.raises(SucceededPaymentNotFoundException):
+    assert_response(
         client.post(
             "/api/public/subscription-service/yookassa-events/",
             json=yookassa_event.model_dump(mode="json"),
-        )
+        ),
+        expected_code=status.HTTP_404_NOT_FOUND,
+        expected_json={"detail": "Payment not found"},
+    )
 
     assert_last_httpx_request(
         yookassa_retrieve_payment_mock,
@@ -311,12 +313,13 @@ async def test_handling_event_from_yookassa_payment_canceled_payment_not_found(
         path=f"/payments/{yookassa_event.object.id}"
     ).respond(json=factories.YooKassaCanceledPaymentFactory.build_json())
 
-    assert_nodata_response(
+    assert_response(
         client.post(
             "/api/public/subscription-service/yookassa-events/",
             json=yookassa_event.model_dump(mode="json"),
         ),
-        expected_code=status.HTTP_200_OK,
+        expected_code=status.HTTP_404_NOT_FOUND,
+        expected_json={"detail": "Payment not found"},
     )
 
     assert_last_httpx_request(
