@@ -29,6 +29,8 @@ class NotificationKind(StrEnum):
     PERSISTED_CLASSROOM_EVENT_INSTANCE_REMINDER_V1 = auto()
     REPEATED_CLASSROOM_EVENT_INSTANCE_REMINDER_V1 = auto()
 
+    AUTOMATIC_PAYMENT_CANCELED_V2 = auto()
+
     CUSTOM_V1 = auto()
 
 
@@ -96,6 +98,13 @@ class ClassroomScheduleFocusNotificationPayloadSchema(BaseModel):
     focused_at: AwareDatetime
 
 
+class AutomaticPaymentCanceledV2NotificationPayloadSchema(BaseModel):
+    kind: Literal[NotificationKind.AUTOMATIC_PAYMENT_CANCELED_V2]
+
+    payment_id: UUID
+    cancellation_reason: str
+
+
 class CustomNotificationPayloadSchema(BaseModel):
     kind: Literal[NotificationKind.CUSTOM_V1]
 
@@ -115,6 +124,7 @@ AnyNotificationPayloadSchema = Annotated[
     | PersistedClassroomEventInstanceNotificationPayloadSchema
     | RepeatedClassroomEventInstanceNotificationPayloadSchema
     | ClassroomScheduleFocusNotificationPayloadSchema
+    | AutomaticPaymentCanceledV2NotificationPayloadSchema
     | CustomNotificationPayloadSchema,
     Field(discriminator="kind"),
 ]
