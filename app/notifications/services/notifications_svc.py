@@ -1,6 +1,7 @@
 from typing import Any, assert_never
 
 from app.common.schemas.notifications_sch import (
+    AutomaticPaymentCanceledV2NotificationPayloadSchema,
     ClassroomNotificationPayloadSchema,
     ClassroomScheduleFocusNotificationPayloadSchema,
     CustomNotificationPayloadSchema,
@@ -18,6 +19,7 @@ from app.notifications.services.notification_adapters import (
     custom_notification_adapters,
     event_notification_adapters,
     recipient_invoice_notification_adapters,
+    subscription_notification_adapters,
 )
 
 
@@ -119,6 +121,15 @@ def build_notification_adapter(
                     )
                 case NotificationKind.CLASSROOM_EVENT_REPETITION_CANCELLED_V1:
                     return event_notification_adapters.ClassroomEventRepetitionCancelledV1NotificationAdapter(
+                        notification=notification,
+                        payload=payload,
+                    )
+                case _:
+                    assert_never(payload.kind)
+        case AutomaticPaymentCanceledV2NotificationPayloadSchema():
+            match payload.kind:
+                case NotificationKind.AUTOMATIC_PAYMENT_CANCELED_V2:
+                    return subscription_notification_adapters.AutomaticPaymentCanceledV2NotificationAdapter(
                         notification=notification,
                         payload=payload,
                     )

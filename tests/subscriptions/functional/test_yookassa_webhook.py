@@ -13,6 +13,12 @@ from respx import MockRouter, Route
 from starlette import status
 from starlette.testclient import TestClient
 
+from app.common.schemas.notifications_sch import (
+    AutomaticPaymentCanceledV2NotificationPayloadSchema,
+    NotificationInputV2Schema,
+    NotificationKind,
+    SingleUserRecipientFilterSchema,
+)
 from app.common.schemas.subscriptions_sch import PaidPlanKind, UserPlanUpdateEventSchema
 from app.common.utils.datetime import datetime_utc_now
 from app.subscriptions.models.auto_renewals_db import AutoRenewal
@@ -205,21 +211,76 @@ async def test_handling_event_from_yookassa_payment_succeeded_payment_not_found(
 
 @pytest.mark.parametrize(
     (
+        "parametrized_pending_payment",
         "is_permission_revoked",
         "existing_auto_renewal",
         "is_auto_renewal_expected_to_be_absent",
+        "is_notification_expected",
     ),
     [
-        pytest.param(False, None, True, id="other_reason_no_auto_renewal"),
         pytest.param(
-            False, lf("auto_renewal"), False, id="other_reason_existing_auto_renewal"
+            lf("pending_manual_subscription_payment"),
+            False,
+            None,
+            True,
+            False,
+            id="manual_other_reason_no_auto_renewal",
         ),
-        pytest.param(True, None, True, id="permission_revoked_no_auto_renewal"),
         pytest.param(
+            lf("pending_manual_subscription_payment"),
+            False,
+            lf("auto_renewal"),
+            False,
+            False,
+            id="manual_other_reason_existing_auto_renewal",
+        ),
+        pytest.param(
+            lf("pending_manual_subscription_payment"),
+            True,
+            None,
+            True,
+            False,
+            id="manual_permission_revoked_no_auto_renewal",
+        ),
+        pytest.param(
+            lf("pending_manual_subscription_payment"),
             True,
             lf("auto_renewal"),
             True,
-            id="permission_revoked_existing_auto_renewal",
+            False,
+            id="manual_permission_revoked_existing_auto_renewal",
+        ),
+        pytest.param(
+            lf("pending_automatic_subscription_payment"),
+            False,
+            None,
+            True,
+            True,
+            id="automatic_other_reason_no_auto_renewal",
+        ),
+        pytest.param(
+            lf("pending_automatic_subscription_payment"),
+            False,
+            lf("auto_renewal"),
+            False,
+            True,
+            id="automatic_other_reason_existing_auto_renewal",
+        ),
+        pytest.param(
+            lf("pending_automatic_subscription_payment"),
+            True,
+            None,
+            True,
+            False,
+            id="automatic_permission_revoked_no_auto_renewal",
+        ),
+        pytest.param(
+            lf("pending_automatic_subscription_payment"),
+            True,
+            lf("auto_renewal"),
+            True,
+            False,
+            id="automatic_permission_revoked_existing_auto_renewal",
         ),
     ],
 )
@@ -229,12 +290,14 @@ async def test_handling_event_from_yookassa_payment_canceled(
     active_session: ActiveSession,
     client: TestClient,
     authorized_user_id: int,
+    send_notification_mock: AsyncMock,
     yookassa_credentials: str,
-    parametrized_pending_payment: AnyPayment,
     yookassa_retrieve_payment_mock: Route,
+    parametrized_pending_payment: AnyPayment,
     is_permission_revoked: bool,
     existing_auto_renewal: AutoRenewal | None,
     is_auto_renewal_expected_to_be_absent: bool,
+    is_notification_expected: bool,
 ) -> None:
     cancellation_reason: str = (
         PERMISSION_REVOKED_REASON if is_permission_revoked else faker.word()
@@ -292,6 +355,22 @@ async def test_handling_event_from_yookassa_payment_canceled(
                     "renewal_period": existing_auto_renewal.renewal_period,
                 },
             )
+
+    if is_notification_expected:
+        send_notification_mock.assert_awaited_once_with(
+            NotificationInputV2Schema(
+                payload=AutomaticPaymentCanceledV2NotificationPayloadSchema(
+                    kind=NotificationKind.AUTOMATIC_PAYMENT_CANCELED_V2,
+                    payment_id=parametrized_pending_payment.id,
+                    cancellation_reason=cancellation_reason,
+                ),
+                recipient_filters=[
+                    SingleUserRecipientFilterSchema(user_id=authorized_user_id),
+                ],
+            ),
+        )
+    else:
+        send_notification_mock.assert_not_called()
 
     assert_last_httpx_request(
         yookassa_retrieve_payment_mock,

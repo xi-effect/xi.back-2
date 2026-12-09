@@ -61,6 +61,14 @@ class ClassroomScheduleFocusNotificationPayloadFactory(
     __model__ = notifications_sch.ClassroomScheduleFocusNotificationPayloadSchema
 
 
+class AutomaticPaymentCanceledV2NotificationPayloadFactory(
+    BaseModelFactory[
+        notifications_sch.AutomaticPaymentCanceledV2NotificationPayloadSchema
+    ]
+):
+    __model__ = notifications_sch.AutomaticPaymentCanceledV2NotificationPayloadSchema
+
+
 class CustomNotificationPayloadFactory(
     BaseModelFactory[notifications_sch.CustomNotificationPayloadSchema]
 ):
@@ -84,6 +92,7 @@ NOTIFICATION_KIND_TO_PAYLOAD_FACTORY: dict[
     notifications_sch.NotificationKind.REPEATING_CLASSROOM_EVENT_CREATED_V1: ClassroomScheduleFocusNotificationPayloadFactory,
     notifications_sch.NotificationKind.CLASSROOM_EVENT_REPETITION_UPDATED_V1: ClassroomScheduleFocusNotificationPayloadFactory,
     notifications_sch.NotificationKind.CLASSROOM_EVENT_REPETITION_CANCELLED_V1: ClassroomScheduleFocusNotificationPayloadFactory,
+    notifications_sch.NotificationKind.AUTOMATIC_PAYMENT_CANCELED_V2: AutomaticPaymentCanceledV2NotificationPayloadFactory,
     notifications_sch.NotificationKind.CUSTOM_V1: CustomNotificationPayloadFactory,
 }
 

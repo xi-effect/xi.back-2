@@ -1,13 +1,19 @@
 from typing import Final, assert_never
 from uuid import UUID
 
-from app.common.config_bdg import subscriptions_bridge
+from app.common.config_bdg import notifications_bridge, subscriptions_bridge
 from app.common.fastapi_ext import APIRouterExt
+from app.common.schemas.notifications_sch import (
+    AutomaticPaymentCanceledV2NotificationPayloadSchema,
+    NotificationInputV2Schema,
+    NotificationKind,
+    SingleUserRecipientFilterSchema,
+)
 from app.common.schemas.subscriptions_sch import UserPlanUpdateEventSchema
 from app.subscriptions.config import yookassa_client
 from app.subscriptions.dependencies.payments_dep import PaymentResponses
 from app.subscriptions.models.auto_renewals_db import AutoRenewal
-from app.subscriptions.models.payments_db import SubscriptionPayment
+from app.subscriptions.models.payments_db import PaymentKind, SubscriptionPayment
 from app.subscriptions.models.subscriptions_db import Subscription
 from app.subscriptions.schemas.yookassa_sch import (
     YooKassaCanceledPaymentSchema,
@@ -83,6 +89,19 @@ async def handle_canceled_payment(
 
     if cancellation_reason == PERMISSION_REVOKED_REASON:
         await AutoRenewal.delete_by_user_id(user_id=payment.user_id)
+    elif payment.kind is PaymentKind.AUTOMATIC_SUBSCRIPTION:
+        await notifications_bridge.send_notification(
+            NotificationInputV2Schema(
+                payload=AutomaticPaymentCanceledV2NotificationPayloadSchema(
+                    kind=NotificationKind.AUTOMATIC_PAYMENT_CANCELED_V2,
+                    payment_id=payment.id,
+                    cancellation_reason=cancellation_reason,
+                ),
+                recipient_filters=[
+                    SingleUserRecipientFilterSchema(user_id=payment.user_id),
+                ],
+            )
+        )
 
 
 class UnexpectedYooKassaEventException(Exception):
