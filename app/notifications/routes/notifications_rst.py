@@ -5,7 +5,7 @@ from fastapi import Query
 from starlette import status
 
 from app.common.dependencies.authorization_dep import AuthorizationData
-from app.common.fastapi_ext import APIRouterExt, Responses
+from app.common.fastapi_ext import APIRouterExt
 from app.notifications.dependencies.recipient_notifications_dep import (
     MyRecipientNotificationByID,
 )
@@ -46,22 +46,14 @@ async def count_unread_notifications(
     )
 
 
-class NotificationReadResponses(Responses):
-    NOTIFICATION_ALREADY_MARKED_AS_READ = (
-        status.HTTP_409_CONFLICT,
-        "Notification already marked as read",
-    )
-
-
 @router.post(
     path="/users/current/notifications/{notification_id}/read/",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses=NotificationReadResponses.responses(),
     summary="Mark a notification by id as read by the current user",
 )
 async def mark_notification_as_read(
     recipient_notification: MyRecipientNotificationByID,
 ) -> None:
     if recipient_notification.read_at is not None:
-        raise NotificationReadResponses.NOTIFICATION_ALREADY_MARKED_AS_READ
+        return
     recipient_notification.mark_as_read()

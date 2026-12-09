@@ -160,19 +160,23 @@ async def test_marking_notification_as_read_already_marked_as_read(
     authorized_client: TestClient,
     recipient_notification: RecipientNotification,
 ) -> None:
+    read_at = faker.past_datetime(tzinfo=timezone.utc)
     async with active_session() as session:
         session.add(recipient_notification)
         await session.refresh(recipient_notification)
-        recipient_notification.read_at = faker.past_datetime(tzinfo=timezone.utc)
+        recipient_notification.read_at = read_at
 
-    assert_response(
+    assert_nodata_response(
         authorized_client.post(
             "/api/protected/notification-service/users/current"
             f"/notifications/{recipient_notification.notification_id}/read/",
         ),
-        expected_code=status.HTTP_409_CONFLICT,
-        expected_json={"detail": "Notification already marked as read"},
     )
+
+    async with active_session() as session:
+        session.add(recipient_notification)
+        await session.refresh(recipient_notification)
+        assert_contains(recipient_notification, {"read_at": read_at})
 
 
 @pytest.mark.parametrize(
