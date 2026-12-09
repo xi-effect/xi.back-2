@@ -152,6 +152,36 @@ def convert_recipient_invoices(
     )
 
 
+def build_status_statistics_from_recipient_invoices(
+    recipient_invoices: Sequence[RecipientInvoice],
+    payment_status: PaymentStatus,
+) -> AnyJSON:
+    candidate_recipient_invoices = [
+        recipient_invoice
+        for recipient_invoice in recipient_invoices
+        if recipient_invoice.status is payment_status
+    ]
+    return {
+        "count": len(candidate_recipient_invoices),
+        "total_sum": format(
+            sum(
+                (
+                    recipient_invoice.total
+                    for recipient_invoice in candidate_recipient_invoices
+                ),
+                Decimal(0),
+            ),
+            "f",
+        ),
+        "distinct_student_id_count": len(
+            {
+                recipient_invoice.student_id
+                for recipient_invoice in candidate_recipient_invoices
+            }
+        ),
+    }
+
+
 recipient_invoice_list_role_parametrization = pytest.mark.parametrize(
     ("role", "authorized_client", "recipient_invoices", "response_schema"),
     [
@@ -230,6 +260,28 @@ async def test_recipient_invoices_listing(
                 response_schema,
             )
         ),
+    )
+
+
+async def test_tutor_all_time_recipient_invoice_statistics_retrieving(
+    tutor_client: TestClient,
+    tutor_recipient_invoices: list[RecipientInvoice],
+) -> None:
+    assert_response(
+        tutor_client.get(
+            "/api/protected/invoice-service/roles/tutor"
+            "/recipient-invoice-statistics/"
+        ),
+        expected_json={
+            "wf_payment": build_status_statistics_from_recipient_invoices(
+                tutor_recipient_invoices,
+                PaymentStatus.WF_SENDER_CONFIRMATION,
+            ),
+            "wf_confirmation": build_status_statistics_from_recipient_invoices(
+                tutor_recipient_invoices,
+                PaymentStatus.WF_RECEIVER_CONFIRMATION,
+            ),
+        },
     )
 
 

@@ -21,6 +21,7 @@ class Subscription(Base):
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     ResponseSchema = MappedModel.create(columns=[plan_kind, (ends_at, AwareDatetime)])
+    ResponseV2Schema = MappedModel.create(columns=[(ends_at, AwareDatetime)])
 
     @classmethod
     async def add_subscription_days_by_user_id(
