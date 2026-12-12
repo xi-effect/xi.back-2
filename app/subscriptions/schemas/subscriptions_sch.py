@@ -7,3 +7,9 @@ class SubscriptionPeriod(StrEnum):
     QUARTERLY = auto()
     SEMIYEARLY = auto()
     YEARLY = auto()
+
+
+class DiscountedSubscriptionPeriod(StrEnum):
+    QUARTERLY_DISCOUNTED = auto()
+    SEMIYEARLY_DISCOUNTED = auto()
+    YEARLY_DISCOUNTED = auto()

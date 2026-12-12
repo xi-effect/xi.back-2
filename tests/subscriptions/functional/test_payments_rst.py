@@ -16,7 +16,10 @@ from app.subscriptions.models.payments_db import (
     ManualSubscriptionPayment,
     PaymentKind,
 )
-from app.subscriptions.schemas.subscriptions_sch import SubscriptionPeriod
+from app.subscriptions.schemas.subscriptions_sch import (
+    DiscountedSubscriptionPeriod,
+    SubscriptionPeriod,
+)
 from app.subscriptions.schemas.yookassa_sch import YooKassaPendingPaymentSchema
 from app.subscriptions.services.payments_svc import RECEIPT_ITEM_DESCRIPTION_TEMPLATE
 from tests.common.active_session import ActiveSession
@@ -30,31 +33,56 @@ pytestmark = pytest.mark.anyio
 
 
 @pytest.mark.parametrize(
-    ("period", "amount_roubles", "subscription_days"),
+    ("period", "amount_roubles", "subscription_days", "expected_auto_renewal_period"),
     [
         pytest.param(
             SubscriptionPeriod.MONTHLY,
             1499,
             30,
+            SubscriptionPeriod.MONTHLY,
             id=SubscriptionPeriod.MONTHLY.value,
         ),
         pytest.param(
             SubscriptionPeriod.QUARTERLY,
             3990,
             90,
+            SubscriptionPeriod.QUARTERLY,
             id=SubscriptionPeriod.QUARTERLY.value,
         ),
         pytest.param(
             SubscriptionPeriod.SEMIYEARLY,
             7590,
             180,
+            SubscriptionPeriod.SEMIYEARLY,
             id=SubscriptionPeriod.SEMIYEARLY.value,
         ),
         pytest.param(
             SubscriptionPeriod.YEARLY,
             13990,
             360,
+            SubscriptionPeriod.YEARLY,
             id=SubscriptionPeriod.YEARLY.value,
+        ),
+        pytest.param(
+            DiscountedSubscriptionPeriod.QUARTERLY_DISCOUNTED,
+            2790,
+            90,
+            SubscriptionPeriod.QUARTERLY,
+            id=DiscountedSubscriptionPeriod.QUARTERLY_DISCOUNTED.value,
+        ),
+        pytest.param(
+            DiscountedSubscriptionPeriod.SEMIYEARLY_DISCOUNTED,
+            5490,
+            180,
+            SubscriptionPeriod.SEMIYEARLY,
+            id=DiscountedSubscriptionPeriod.SEMIYEARLY_DISCOUNTED.value,
+        ),
+        pytest.param(
+            DiscountedSubscriptionPeriod.YEARLY_DISCOUNTED,
+            10990,
+            360,
+            SubscriptionPeriod.YEARLY,
+            id=DiscountedSubscriptionPeriod.YEARLY_DISCOUNTED.value,
         ),
     ],
 )
@@ -73,9 +101,10 @@ async def test_manual_subscription_payment_creation(
     yookassa_respx_mock: MockRouter,
     authorized_user_id: int,
     yookassa_credentials: str,
-    period: SubscriptionPeriod,
+    period: SubscriptionPeriod | DiscountedSubscriptionPeriod,
     amount_roubles: int,
     subscription_days: int,
+    expected_auto_renewal_period: SubscriptionPeriod,
     should_auto_renew: bool,
 ) -> None:
     user: DetailedUserSchema = DetailedUserFactory.build()
@@ -155,7 +184,9 @@ async def test_manual_subscription_payment_creation(
             },
             "metadata": {
                 "payment_id": str(payment_id),
-                "auto_renewal_period": period if should_auto_renew else None,
+                "auto_renewal_period": (
+                    expected_auto_renewal_period if should_auto_renew else None
+                ),
             },
         },
     )
