@@ -38,8 +38,20 @@ pytestmark = pytest.mark.anyio
             id=SubscriptionPeriod.MONTHLY.value,
         ),
         pytest.param(
+            SubscriptionPeriod.QUARTERLY,
+            3990,
+            90,
+            id=SubscriptionPeriod.QUARTERLY.value,
+        ),
+        pytest.param(
+            SubscriptionPeriod.SEMIYEARLY,
+            7590,
+            180,
+            id=SubscriptionPeriod.SEMIYEARLY.value,
+        ),
+        pytest.param(
             SubscriptionPeriod.YEARLY,
-            14990,
+            13990,
             360,
             id=SubscriptionPeriod.YEARLY.value,
         ),
