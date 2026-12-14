@@ -66,23 +66,13 @@ async def recipient_notifications(
             await recipient_notification.notification.delete()
 
 
-@pytest.fixture(
-    params=[
-        pytest.param(False, id="no_existing_recipient_notification_read_cutoff"),
-        pytest.param(True, id="existing_recipient_notification_read_cutoff"),
-    ],
-)
+@pytest.fixture()
 async def recipient_notification_read_cutoff(
     faker: Faker,
     active_session: ActiveSession,
     authorized_user_id: int,
     recipient_notifications: list[RecipientNotification],
-    request: PytestRequest[bool],
-) -> AsyncIterator[RecipientNotificationReadCutoff | None]:
-    if not request.param:
-        yield None
-        return
-
+) -> AsyncIterator[RecipientNotificationReadCutoff]:
     async with active_session():
         recipient_notification_read_cutoff = (
             await RecipientNotificationReadCutoff.create(
@@ -100,13 +90,19 @@ async def recipient_notification_read_cutoff(
         )
 
 
-@pytest.fixture()
-def recipient_notification_read_cutoff_updated_at(
-    recipient_notification_read_cutoff: RecipientNotificationReadCutoff | None,
+@pytest.fixture(
+    params=[
+        pytest.param(None, id="no_existing_recipient_notification_read_cutoff"),
+        pytest.param(
+            lf("recipient_notification_read_cutoff.updated_at"),
+            id="existing_recipient_notification_read_cutoff",
+        ),
+    ],
+)
+def parametrized_recipient_notification_read_cutoff_updated_at(
+    request: PytestRequest[datetime | None],
 ) -> datetime | None:
-    if recipient_notification_read_cutoff is None:
-        return None
-    return recipient_notification_read_cutoff.updated_at
+    return request.param
 
 
 def convert_recipient_notification(
@@ -138,7 +134,7 @@ def convert_recipient_notification(
 async def test_notification_listing(
     authorized_client: TestClient,
     recipient_notifications: list[RecipientNotification],
-    recipient_notification_read_cutoff_updated_at: datetime | None,
+    parametrized_recipient_notification_read_cutoff_updated_at: datetime | None,
     offset: int,
     limit: int,
 ) -> None:
@@ -164,7 +160,7 @@ async def test_notification_listing(
             convert_recipient_notification(
                 recipient_notification=recipient_notification,
                 recipient_notification_read_cutoff_updated_at=(
-                    recipient_notification_read_cutoff_updated_at
+                    parametrized_recipient_notification_read_cutoff_updated_at
                 ),
                 index=index,
             )
@@ -176,23 +172,38 @@ async def test_notification_listing(
 
 
 @pytest.mark.parametrize(
-    ("limit", "expected_count"),
+    ("existing_recipient_notification_read_cutoff", "limit", "expected_count"),
     [
         pytest.param(
+            None,
             RECIPIENT_NOTIFICATIONS_LIST_SIZE // 3 - 1,
             RECIPIENT_NOTIFICATIONS_LIST_SIZE // 3 - 1,
-            id="limit_less_than_count",
+            id="limit_less_than_count-no_cutoff",
         ),
         pytest.param(
+            lf("recipient_notification_read_cutoff"),
+            CUTOFF_INDEX // 3,
+            CUTOFF_INDEX // 3,
+            id="limit_less_than_count-with_cutoff",
+        ),
+        pytest.param(
+            None,
             RECIPIENT_NOTIFICATIONS_LIST_SIZE,
             RECIPIENT_NOTIFICATIONS_LIST_SIZE // 3,
-            id="limit_greater_than_count",
+            id="limit_greater_than_count-no_cutoff",
+        ),
+        pytest.param(
+            lf("recipient_notification_read_cutoff"),
+            RECIPIENT_NOTIFICATIONS_LIST_SIZE,
+            RECIPIENT_NOTIFICATIONS_LIST_SIZE // 3 - 1,
+            id="limit_greater_than_count-with_cutoff",
         ),
     ],
 )
 async def test_counting_unread_notifications(
     authorized_client: TestClient,
     recipient_notifications: list[RecipientNotification],
+    existing_recipient_notification_read_cutoff: RecipientNotificationReadCutoff | None,
     limit: int,
     expected_count: int,
 ) -> None:
