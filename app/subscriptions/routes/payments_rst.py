@@ -16,13 +16,17 @@ from app.subscriptions.models.payments_db import (
     ManualSubscriptionPayment,
 )
 from app.subscriptions.schemas.payments_sch import PaymentCorrelationSchema
-from app.subscriptions.schemas.subscriptions_sch import SubscriptionPeriod
+from app.subscriptions.schemas.subscriptions_sch import (
+    DiscountedSubscriptionPeriod,
+    SubscriptionPeriod,
+)
 from app.subscriptions.schemas.yookassa_sch import (
     YooKassaAmountSchema,
     YooKassaCreatePaymentRequestSchema,
     YooKassaRedirectConfirmationSchema,
 )
 from app.subscriptions.services.payments_svc import (
+    DISCOUNTED_SUBSCRIPTION_PERIOD_TO_SUBSCRIPTION_PERIOD,
     PERIOD_TO_SUBSCRIPTION_DAYS,
     PLAN_TO_PERIOD_TO_PRICE,
     build_payment_receipt,
@@ -32,7 +36,7 @@ router = APIRouterExt(tags=["payments"])
 
 
 class ManualSubscriptionPaymentInputSchema(BaseModel):
-    period: SubscriptionPeriod
+    period: SubscriptionPeriod | DiscountedSubscriptionPeriod
     should_auto_renew: bool
 
 
@@ -61,6 +65,18 @@ async def create_manual_subscription_payment(
     user = await users_internal_bridge.retrieve_user(user_id=auth_data.user_id)
 
     amount = YooKassaAmountSchema(value=f"{amount_roubles:.2f}")
+
+    auto_renewal_period: SubscriptionPeriod | None
+    if data.should_auto_renew:
+        if isinstance(data.period, DiscountedSubscriptionPeriod):
+            auto_renewal_period = DISCOUNTED_SUBSCRIPTION_PERIOD_TO_SUBSCRIPTION_PERIOD[
+                data.period
+            ]
+        else:
+            auto_renewal_period = data.period
+    else:
+        auto_renewal_period = None
+
     yookassa_payment = await yookassa_client.create_payment(
         data=YooKassaCreatePaymentRequestSchema(
             amount=amount,
@@ -75,7 +91,7 @@ async def create_manual_subscription_payment(
             ),
             metadata=PaymentCorrelationSchema(
                 payment_id=payment_id,
-                auto_renewal_period=data.period if data.should_auto_renew else None,
+                auto_renewal_period=auto_renewal_period,
             ),
         ),
         idempotence_key=str(payment_id),
