@@ -16,6 +16,9 @@ from app.notifications.models.notifications_db import (
     Notification,
     NotificationSearchRequestSchema,
 )
+from app.notifications.models.recipient_notification_read_cutoffs_db import (
+    RecipientNotificationReadCutoff,
+)
 
 
 class RecipientNotification(Base):
@@ -62,13 +65,21 @@ class RecipientNotification(Base):
         recipient_user_id: int,
         limit: int,
     ) -> int:
+        recipient_notification_read_cutoff = (
+            await RecipientNotificationReadCutoff.find_first_by_id(recipient_user_id)
+        )
         stmt = (
             select(cls.notification_id)
             .filter_by(recipient_user_id=recipient_user_id)
             .filter(cls.read_at.is_(None))
-            .limit(limit)
         )
-        return await db.get_count(select(count()).select_from(stmt.subquery()))
+        if recipient_notification_read_cutoff is not None:
+            stmt = stmt.join(Notification).filter(
+                Notification.created_at > recipient_notification_read_cutoff.cutoff_at
+            )
+        return await db.get_count(
+            select(count()).select_from(stmt.limit(limit).subquery())
+        )
 
     @classmethod
     async def find_first_by_ids(
