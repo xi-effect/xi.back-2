@@ -1,5 +1,5 @@
 from collections.abc import AsyncIterator
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 import pytest
@@ -16,14 +16,19 @@ from app.notifications.models.recipient_notification_read_cutoffs_db import (
     RecipientNotificationReadCutoff,
 )
 from app.notifications.models.recipient_notifications_db import RecipientNotification
+from app.notifications.routes.notifications_rst import (
+    RecipientNotificationResponseSchema,
+)
 from tests.common.active_session import ActiveSession
 from tests.common.assert_contains_ext import assert_nodata_response, assert_response
+from tests.common.types import PytestRequest
 from tests.common.utils import remove_none_values
 from tests.notifications import factories
 
 pytestmark = pytest.mark.anyio
 
 RECIPIENT_NOTIFICATIONS_LIST_SIZE = 9
+CUTOFF_INDEX = RECIPIENT_NOTIFICATIONS_LIST_SIZE // 2
 
 
 @pytest.fixture()
@@ -32,11 +37,14 @@ async def recipient_notifications(
     active_session: ActiveSession,
     authorized_user_id: int,
 ) -> AsyncIterator[list[RecipientNotification]]:
+    last_created_at: datetime = faker.date_time_between(tzinfo=timezone.utc)
     recipient_notifications: list[RecipientNotification] = []
 
     async with active_session():
         for i in range(RECIPIENT_NOTIFICATIONS_LIST_SIZE):
+            last_created_at -= timedelta(minutes=faker.random_int(min=1))
             notification: Notification = await Notification.create(
+                created_at=last_created_at,
                 payload=factories.NotificationSimpleInputFactory.build().payload,
             )
             recipient_notifications.append(
@@ -51,16 +59,68 @@ async def recipient_notifications(
                 )
             )
 
-    recipient_notifications.sort(
-        key=lambda recipient_notification: recipient_notification.notification.created_at,
-        reverse=True,
-    )
-
     yield recipient_notifications
 
     async with active_session():
         for recipient_notification in recipient_notifications:
             await recipient_notification.notification.delete()
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(False, id="no_existing_recipient_notification_read_cutoff"),
+        pytest.param(True, id="existing_recipient_notification_read_cutoff"),
+    ],
+)
+async def recipient_notification_read_cutoff(
+    faker: Faker,
+    active_session: ActiveSession,
+    authorized_user_id: int,
+    recipient_notifications: list[RecipientNotification],
+    request: PytestRequest[bool],
+) -> AsyncIterator[RecipientNotificationReadCutoff | None]:
+    if not request.param:
+        yield None
+        return
+
+    async with active_session():
+        recipient_notification_read_cutoff = (
+            await RecipientNotificationReadCutoff.create(
+                recipient_user_id=authorized_user_id,
+                cutoff_at=recipient_notifications[CUTOFF_INDEX].notification.created_at,
+                updated_at=faker.date_time_between(tzinfo=timezone.utc),
+            )
+        )
+
+    yield recipient_notification_read_cutoff
+
+    async with active_session():
+        await RecipientNotificationReadCutoff.delete_by_kwargs(
+            recipient_user_id=authorized_user_id,
+        )
+
+
+@pytest.fixture()
+def recipient_notification_read_cutoff_updated_at(
+    recipient_notification_read_cutoff: RecipientNotificationReadCutoff | None,
+) -> datetime | None:
+    if recipient_notification_read_cutoff is None:
+        return None
+    return recipient_notification_read_cutoff.updated_at
+
+
+def convert_recipient_notification(
+    recipient_notification: RecipientNotification,
+    recipient_notification_read_cutoff_updated_at: datetime | None,
+    index: int,
+) -> RecipientNotificationResponseSchema:
+    read_at = recipient_notification.read_at
+    if index >= CUTOFF_INDEX:
+        read_at = read_at or recipient_notification_read_cutoff_updated_at
+    return RecipientNotificationResponseSchema(
+        notification=recipient_notification.notification,
+        read_at=read_at,
+    )
 
 
 @pytest.mark.parametrize(
@@ -78,6 +138,7 @@ async def recipient_notifications(
 async def test_notification_listing(
     authorized_client: TestClient,
     recipient_notifications: list[RecipientNotification],
+    recipient_notification_read_cutoff_updated_at: datetime | None,
     offset: int,
     limit: int,
 ) -> None:
@@ -100,10 +161,16 @@ async def test_notification_listing(
             ),
         ),
         expected_json=[
-            RecipientNotification.ResponseSchema.model_validate(
-                recipient_notification, from_attributes=True
+            convert_recipient_notification(
+                recipient_notification=recipient_notification,
+                recipient_notification_read_cutoff_updated_at=(
+                    recipient_notification_read_cutoff_updated_at
+                ),
+                index=index,
             )
-            for recipient_notification in recipient_notifications[offset:limit]
+            for index, recipient_notification in enumerate(
+                recipient_notifications[offset : offset + limit], start=offset
+            )
         ],
     )
 
