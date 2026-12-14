@@ -1,5 +1,5 @@
 from collections.abc import AsyncIterator
-from datetime import timezone
+from datetime import datetime, timezone
 from uuid import UUID
 
 import pytest
@@ -12,6 +12,9 @@ from starlette.testclient import TestClient
 
 from app.common.utils.datetime import datetime_utc_now
 from app.notifications.models.notifications_db import Notification
+from app.notifications.models.recipient_notification_read_cutoffs_db import (
+    RecipientNotificationReadCutoff,
+)
 from app.notifications.models.recipient_notifications_db import RecipientNotification
 from tests.common.active_session import ActiveSession
 from tests.common.assert_contains_ext import assert_nodata_response, assert_response
@@ -133,6 +136,83 @@ async def test_counting_unread_notifications(
         ),
         expected_json=expected_count,
     )
+
+
+@freeze_time()
+async def test_recipient_notification_read_cutoff_creation(
+    faker: Faker,
+    active_session: ActiveSession,
+    authorized_client: TestClient,
+    authorized_user_id: int,
+) -> None:
+    cutoff_at: datetime = faker.past_datetime(tzinfo=timezone.utc)
+
+    assert_response(
+        authorized_client.put(
+            "/api/protected/notification-service/users/current/notification-read-cutoff/",
+            json={"cutoff_at": cutoff_at.isoformat()},
+        ),
+        expected_json={
+            "cutoff_at": cutoff_at,
+            "updated_at": datetime_utc_now(),
+        },
+    )
+
+    async with active_session():
+        await RecipientNotificationReadCutoff.delete_by_kwargs(
+            recipient_user_id=authorized_user_id
+        )
+
+
+@pytest.mark.parametrize(
+    "is_updated",
+    [
+        pytest.param(True, id="cutoff_updated"),
+        pytest.param(False, id="cutoff_unchanged"),
+    ],
+)
+@freeze_time()
+async def test_recipient_notification_read_cutoff_advancing(
+    faker: Faker,
+    active_session: ActiveSession,
+    authorized_client: TestClient,
+    authorized_user_id: int,
+    is_updated: bool,
+) -> None:
+    existing_cutoff_at: datetime = faker.past_datetime(tzinfo=timezone.utc)
+    existing_updated_at: datetime = faker.past_datetime(tzinfo=timezone.utc)
+    async with active_session():
+        await RecipientNotificationReadCutoff.create(
+            recipient_user_id=authorized_user_id,
+            cutoff_at=existing_cutoff_at,
+            updated_at=existing_updated_at,
+        )
+
+    cutoff_at: datetime = (
+        faker.future_datetime(tzinfo=timezone.utc)
+        if is_updated
+        else faker.date_time_between(end_date=existing_cutoff_at, tzinfo=timezone.utc)
+    )
+
+    assert_response(
+        authorized_client.put(
+            "/api/protected/notification-service/users/current/notification-read-cutoff/",
+            json={"cutoff_at": cutoff_at.isoformat()},
+        ),
+        expected_json=RecipientNotificationReadCutoff.ResponseSchema.model_validate(
+            {
+                "cutoff_at": cutoff_at if is_updated else existing_cutoff_at,
+                "updated_at": (
+                    datetime_utc_now() if is_updated else existing_updated_at
+                ),
+            }
+        ),
+    )
+
+    async with active_session():
+        await RecipientNotificationReadCutoff.delete_by_kwargs(
+            recipient_user_id=authorized_user_id
+        )
 
 
 @freeze_time()

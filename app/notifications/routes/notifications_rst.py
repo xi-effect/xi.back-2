@@ -12,6 +12,9 @@ from app.notifications.dependencies.recipient_notifications_dep import (
 from app.notifications.models.notifications_db import (
     NotificationSearchRequestSchema,
 )
+from app.notifications.models.recipient_notification_read_cutoffs_db import (
+    RecipientNotificationReadCutoff,
+)
 from app.notifications.models.recipient_notifications_db import RecipientNotification
 
 router = APIRouterExt(tags=["notifications"])
@@ -43,6 +46,21 @@ async def count_unread_notifications(
     return await RecipientNotification.count_unread_by_recipient_user_id(
         recipient_user_id=auth_data.user_id,
         limit=limit,
+    )
+
+
+@router.put(
+    path="/users/current/notification-read-cutoff/",
+    response_model=RecipientNotificationReadCutoff.ResponseSchema,
+    summary="Advance the recipient notification read cutoff for the current user",
+)
+async def advance_recipient_notification_read_cutoff(
+    auth_data: AuthorizationData,
+    data: RecipientNotificationReadCutoff.InputSchema,
+) -> RecipientNotificationReadCutoff:
+    return await RecipientNotificationReadCutoff.advance_by_recipient_user_id(
+        recipient_user_id=auth_data.user_id,
+        cutoff_at=data.cutoff_at,
     )
 
 
