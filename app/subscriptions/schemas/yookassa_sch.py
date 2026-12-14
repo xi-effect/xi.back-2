@@ -40,14 +40,23 @@ class YooKassaRedirectConfirmationSchema(BaseModel):
     return_url: str
 
 
-class YooKassaCreatePaymentRequestSchema(BaseModel):
+class YooKassaBaseCreatePaymentRequestSchema(BaseModel):
     amount: YooKassaAmountSchema
     capture: Literal[True] = True
-    save_payment_method: bool
-    confirmation: YooKassaRedirectConfirmationSchema
     receipt: YooKassaReceiptSchema
     # metadata is the same for every payment for now, so the schema is not generic
     metadata: PaymentCorrelationSchema
+
+
+class YooKassaCreatePaymentRequestSchema(YooKassaBaseCreatePaymentRequestSchema):
+    save_payment_method: bool
+    confirmation: YooKassaRedirectConfirmationSchema
+
+
+class YooKassaChargeSavedPaymentMethodRequestSchema(
+    YooKassaBaseCreatePaymentRequestSchema
+):
+    payment_method_id: str
 
 
 # Reference for payment schemas:
@@ -64,6 +73,9 @@ class YooKassaPaymentStatus(StrEnum):
 class YooKassaBasePaymentSchema(BaseModel):
     id: str
     metadata: PaymentCorrelationSchema
+
+
+yookassa_base_payment_type_adapter = TypeAdapter(YooKassaBasePaymentSchema)
 
 
 class YooKassaConfirmationSchema(BaseModel):

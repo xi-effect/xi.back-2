@@ -1,34 +1,72 @@
-from collections.abc import Sequence
+from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Query
+from pydantic import AwareDatetime, BaseModel
 from starlette import status
 
 from app.common.dependencies.authorization_dep import AuthorizationData
-from app.common.fastapi_ext import APIRouterExt, Responses
+from app.common.fastapi_ext import APIRouterExt
 from app.notifications.dependencies.recipient_notifications_dep import (
     MyRecipientNotificationByID,
 )
 from app.notifications.models.notifications_db import (
+    Notification,
     NotificationSearchRequestSchema,
+)
+from app.notifications.models.recipient_notification_read_cutoffs_db import (
+    RecipientNotificationReadCutoff,
 )
 from app.notifications.models.recipient_notifications_db import RecipientNotification
 
 router = APIRouterExt(tags=["notifications"])
 
 
+class RecipientNotificationResponseSchema(BaseModel):
+    notification: Notification.ResponseSchema
+    read_at: AwareDatetime | None
+
+
+def get_recipient_notification_read_at(
+    recipient_notification: RecipientNotification,
+    recipient_notification_read_cutoff: RecipientNotificationReadCutoff | None,
+) -> AwareDatetime | None:
+    if recipient_notification.read_at is not None:
+        return recipient_notification.read_at
+    if recipient_notification_read_cutoff is None:
+        return None
+    if (
+        recipient_notification.notification.created_at
+        > recipient_notification_read_cutoff.cutoff_at
+    ):
+        return None
+    return recipient_notification_read_cutoff.updated_at
+
+
 @router.post(
     path="/users/current/notifications/searches/",
-    response_model=list[RecipientNotification.ResponseSchema],
+    response_model=list[RecipientNotificationResponseSchema],
     summary="List paginated notifications for the current user",
 )
 async def list_notifications(
     auth_data: AuthorizationData,
     data: NotificationSearchRequestSchema,
-) -> Sequence[RecipientNotification]:
-    return await RecipientNotification.find_paginated_by_recipient_user_id(
-        recipient_user_id=auth_data.user_id,
-        search_params=data,
+) -> Iterator[RecipientNotificationResponseSchema]:
+    recipient_notification_read_cutoff = (
+        await RecipientNotificationReadCutoff.find_first_by_id(auth_data.user_id)
+    )
+    return (
+        RecipientNotificationResponseSchema(
+            notification=recipient_notification.notification,
+            read_at=get_recipient_notification_read_at(
+                recipient_notification=recipient_notification,
+                recipient_notification_read_cutoff=recipient_notification_read_cutoff,
+            ),
+        )
+        for recipient_notification in await RecipientNotification.find_paginated_by_recipient_user_id(
+            recipient_user_id=auth_data.user_id,
+            search_params=data,
+        )
     )
 
 
@@ -46,22 +84,29 @@ async def count_unread_notifications(
     )
 
 
-class NotificationReadResponses(Responses):
-    NOTIFICATION_ALREADY_MARKED_AS_READ = (
-        status.HTTP_409_CONFLICT,
-        "Notification already marked as read",
+@router.put(
+    path="/users/current/notification-read-cutoff/",
+    response_model=RecipientNotificationReadCutoff.ResponseSchema,
+    summary="Advance the recipient notification read cutoff for the current user",
+)
+async def advance_recipient_notification_read_cutoff(
+    auth_data: AuthorizationData,
+    data: RecipientNotificationReadCutoff.InputSchema,
+) -> RecipientNotificationReadCutoff:
+    return await RecipientNotificationReadCutoff.advance_by_recipient_user_id(
+        recipient_user_id=auth_data.user_id,
+        cutoff_at=data.cutoff_at,
     )
 
 
 @router.post(
     path="/users/current/notifications/{notification_id}/read/",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses=NotificationReadResponses.responses(),
     summary="Mark a notification by id as read by the current user",
 )
 async def mark_notification_as_read(
     recipient_notification: MyRecipientNotificationByID,
 ) -> None:
     if recipient_notification.read_at is not None:
-        raise NotificationReadResponses.NOTIFICATION_ALREADY_MARKED_AS_READ
+        return
     recipient_notification.mark_as_read()

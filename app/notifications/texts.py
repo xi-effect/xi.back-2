@@ -263,3 +263,15 @@ CLASSROOM_EVENT_REPETITION_CANCELLED_V1_EMAIL_HEADER = """
 CLASSROOM_EVENT_REPETITION_CANCELLED_V1_EMAIL_CONTENT = """
 Перейдите по ссылке, чтобы узнать подробности и посмотреть обновлённое расписание.
 """
+
+AUTOMATIC_PAYMENT_CANCELED_V2_TEXT = "Не удалось продлить подписку"
+AUTOMATIC_PAYMENT_CANCELED_V2_INSUFFICIENT_FUNDS_REASON = (
+    "недостаточно средств на счёте"
+)
+AUTOMATIC_PAYMENT_CANCELED_V2_PAYMENT_METHOD_RESTRICTED_REASON = (
+    "сохранённый способ оплаты больше не действует"
+)
+AUTOMATIC_PAYMENT_CANCELED_V2_BUTTON_TEXT = "Подробнее о причине"
+AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_THEME = "Не удалось продлить подписку"
+AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_PRE_HEADER = "Автоматическое продление подписки"
+AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_HEADER = "Платёж не прошёл"

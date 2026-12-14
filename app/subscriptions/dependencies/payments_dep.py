@@ -6,7 +6,7 @@ from starlette import status
 
 from app.common.dependencies.authorization_dep import AuthorizationData
 from app.common.fastapi_ext import Responses, with_responses
-from app.subscriptions.models.payments_db import Payment
+from app.subscriptions.models.payments_db import AnyPayment, Payment
 
 
 class PaymentResponses(Responses):
@@ -14,14 +14,16 @@ class PaymentResponses(Responses):
 
 
 @with_responses(PaymentResponses)
-async def get_payment_by_id(payment_id: Annotated[UUID, Path()]) -> Payment:
+async def get_payment_by_id(payment_id: Annotated[UUID, Path()]) -> AnyPayment:
     payment = await Payment.find_first_by_id(payment_id)
     if payment is None:
         raise PaymentResponses.PAYMENT_NOT_FOUND
+    if not isinstance(payment, AnyPayment):  # pragma: no cover
+        raise TypeError("SQLAlchemy returned an unknown type of Payment")
     return payment
 
 
-PaymentByID = Annotated[Payment, Depends(get_payment_by_id)]
+PaymentByID = Annotated[AnyPayment, Depends(get_payment_by_id)]
 
 
 class MyPaymentResponses(Responses):
@@ -32,10 +34,10 @@ class MyPaymentResponses(Responses):
 async def get_my_payment_by_id(
     auth_data: AuthorizationData,
     payment: PaymentByID,
-) -> Payment:
+) -> AnyPayment:
     if payment.user_id != auth_data.user_id:
         raise MyPaymentResponses.PAYMENT_ACCESS_DENIED
     return payment
 
 
-MyPaymentByID = Annotated[Payment, Depends(get_my_payment_by_id)]
+MyPaymentByID = Annotated[AnyPayment, Depends(get_my_payment_by_id)]

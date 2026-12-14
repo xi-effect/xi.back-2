@@ -12,6 +12,7 @@ from app.notifications.services.notification_adapters import (
     custom_notification_adapters,
     event_notification_adapters,
     recipient_invoice_notification_adapters,
+    subscription_notification_adapters,
 )
 from tests.common.active_session import ActiveSession
 from tests.common.polyfactory_ext import BaseModelFactory
@@ -36,6 +37,7 @@ NOTIFICATION_KIND_TO_NOTIFICATION_ADAPTER_TYPE: dict[
     NotificationKind.REPEATING_CLASSROOM_EVENT_CREATED_V1: event_notification_adapters.RepeatingClassroomEventCreatedV1NotificationAdapter,
     NotificationKind.CLASSROOM_EVENT_REPETITION_UPDATED_V1: event_notification_adapters.ClassroomEventRepetitionUpdatedV1NotificationAdapter,
     NotificationKind.CLASSROOM_EVENT_REPETITION_CANCELLED_V1: event_notification_adapters.ClassroomEventRepetitionCancelledV1NotificationAdapter,
+    NotificationKind.AUTOMATIC_PAYMENT_CANCELED_V2: subscription_notification_adapters.AutomaticPaymentCanceledV2NotificationAdapter,
     NotificationKind.CUSTOM_V1: custom_notification_adapters.CustomV1NotificationAdapter,
 }
 

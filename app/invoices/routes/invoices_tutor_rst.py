@@ -21,6 +21,7 @@ from app.invoices.dependencies.recipient_invoices_dep import (
 from app.invoices.models.invoice_items_db import InvoiceItem
 from app.invoices.models.invoices_db import Invoice
 from app.invoices.models.recipient_invoices_db import (
+    AllTimeRecipientInvoiceStatisticsSchema,
     DetailedTutorRecipientInvoiceSchema,
     PaymentStatus,
     RecipientInvoice,
@@ -136,6 +137,18 @@ async def create_invoice(
         )
 
     return invoice
+
+
+@router.get(
+    path="/roles/tutor/recipient-invoice-statistics/",
+    summary="Retrieve all-time tutor recipient invoice statistics for the current user",
+)
+async def retrieve_all_time_recipient_invoice_statistics(
+    auth_data: AuthorizationData,
+) -> AllTimeRecipientInvoiceStatisticsSchema:
+    return await RecipientInvoice.get_all_time_statistics_by_tutor_id(
+        tutor_id=auth_data.user_id,
+    )
 
 
 @router.get(

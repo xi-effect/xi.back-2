@@ -7,8 +7,9 @@ from typing import Annotated, Any, Self
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from pydantic_marshals.base import CompositeMarshalModel
 from pydantic_marshals.sqlalchemy import MappedModel
-from sqlalchemy import Enum, ForeignKey, Select, and_, or_, select
+from sqlalchemy import Enum, ForeignKey, Select, and_, distinct, or_, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.sql.functions import count, sum
 
 from app.common.config import Base
 from app.common.sqlalchemy_ext import db
@@ -94,6 +95,24 @@ class StudentInvoiceSearchRequestSchema(RecipientInvoiceSearchRequestSchema):
     )
 
 
+RecipientInvoiceTotalType = Annotated[Decimal, Field(ge=0, decimal_places=2)]
+
+
+class AllTimeRecipientInvoicePerStatusStatisticsSchema(BaseModel):
+    count: int = 0
+    total_sum: RecipientInvoiceTotalType = Decimal(0)
+    distinct_student_id_count: int = 0
+
+
+class AllTimeRecipientInvoiceStatisticsSchema(BaseModel):
+    wf_payment: AllTimeRecipientInvoicePerStatusStatisticsSchema = Field(
+        default_factory=AllTimeRecipientInvoicePerStatusStatisticsSchema,
+    )
+    wf_confirmation: AllTimeRecipientInvoicePerStatusStatisticsSchema = Field(
+        default_factory=AllTimeRecipientInvoicePerStatusStatisticsSchema,
+    )
+
+
 class RecipientInvoice(Base):
     __tablename__ = "recipient_invoices"
 
@@ -124,21 +143,65 @@ class RecipientInvoice(Base):
     def classroom_id(self) -> int:
         return self.invoice.classroom_id
 
-    TotalType = Annotated[Decimal, Field(ge=0, decimal_places=2)]
-
     PatchSchema = MappedModel.create(
-        columns=[(total, TotalType), payment_type]
+        columns=[(total, RecipientInvoiceTotalType), payment_type]
     ).as_patch()
     PaymentSchema = MappedModel.create(columns=[(payment_type, PaymentType)])
     ResponseSchema = MappedModel.create(
-        columns=[(total, TotalType), status, payment_type]
+        columns=[(total, RecipientInvoiceTotalType), status, payment_type]
     )
     BaseFullResponseSchema = MappedModel.create(
-        columns=[id, (total, TotalType), status, payment_type],
+        columns=[id, (total, RecipientInvoiceTotalType), status, payment_type],
         properties=[created_at, classroom_id],
     )
     TutorResponseSchema = BaseFullResponseSchema.extend(columns=[student_id])
     StudentResponseSchema = BaseFullResponseSchema.extend(properties=[tutor_id])
+
+    @classmethod
+    async def get_all_time_statistics_by_tutor_id(
+        cls,
+        tutor_id: int,
+    ) -> AllTimeRecipientInvoiceStatisticsSchema:
+        stmt = (
+            select(
+                cls.status,
+                count(),
+                sum(cls.total),
+                count(distinct(cls.student_id)),
+            )
+            .join(cls.invoice)
+            .filter(
+                Invoice.tutor_id == tutor_id,
+                cls.status.in_(
+                    (
+                        PaymentStatus.WF_SENDER_CONFIRMATION,
+                        PaymentStatus.WF_RECEIVER_CONFIRMATION,
+                    )
+                ),
+            )
+            .group_by(cls.status)
+        )
+
+        statistics = AllTimeRecipientInvoiceStatisticsSchema()
+        for (
+            status,
+            invoice_count,
+            total_sum,
+            distinct_student_id_count,
+        ) in (
+            (await db.session.execute(stmt)).tuples().all()
+        ):
+            status_statistics = AllTimeRecipientInvoicePerStatusStatisticsSchema(
+                count=invoice_count,
+                total_sum=total_sum,
+                distinct_student_id_count=distinct_student_id_count,
+            )
+            match status:
+                case PaymentStatus.WF_SENDER_CONFIRMATION:
+                    statistics.wf_payment = status_statistics
+                case PaymentStatus.WF_RECEIVER_CONFIRMATION:
+                    statistics.wf_confirmation = status_statistics
+        return statistics
 
     @classmethod
     def select_after_cursor(

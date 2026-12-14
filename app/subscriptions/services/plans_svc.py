@@ -31,9 +31,7 @@ PRO_PLAN = PlanSchema(
 )
 
 
-async def retrieve_plan_by_user_id(user_id: int) -> PlanSchema:
-    subscription = await Subscription.find_first_by_id(user_id)
-
+def build_plan_from_subscription(subscription: Subscription | None) -> PlanSchema:
     kind: PlanKind = None
     if subscription is not None and subscription.ends_at > datetime_utc_now():
         kind = subscription.plan_kind
@@ -45,3 +43,9 @@ async def retrieve_plan_by_user_id(user_id: int) -> PlanSchema:
             return PRO_PLAN
         case _:
             assert_never(kind)
+
+
+async def retrieve_plan_by_user_id(user_id: int) -> PlanSchema:
+    return build_plan_from_subscription(
+        subscription=await Subscription.find_first_by_id(user_id),
+    )

@@ -1,4 +1,3 @@
-from typing import Final
 from uuid import uuid4
 
 from pydantic import BaseModel
@@ -11,39 +10,28 @@ from app.common.fastapi_ext import APIRouterExt
 from app.common.schemas.subscriptions_sch import PaidPlanKind
 from app.subscriptions.config import yookassa_client
 from app.subscriptions.dependencies.payments_dep import MyPaymentByID
-from app.subscriptions.models.payments_db import Payment
+from app.subscriptions.models.payments_db import (
+    AnyPayment,
+    AnyPaymentResponseSchema,
+    ManualSubscriptionPayment,
+)
 from app.subscriptions.schemas.payments_sch import PaymentCorrelationSchema
 from app.subscriptions.schemas.subscriptions_sch import SubscriptionPeriod
 from app.subscriptions.schemas.yookassa_sch import (
     YooKassaAmountSchema,
     YooKassaCreatePaymentRequestSchema,
-    YooKassaReceiptCustomerSchema,
-    YooKassaReceiptItemSchema,
-    YooKassaReceiptSchema,
     YooKassaRedirectConfirmationSchema,
+)
+from app.subscriptions.services.payments_svc import (
+    PERIOD_TO_SUBSCRIPTION_DAYS,
+    PLAN_TO_PERIOD_TO_PRICE,
+    build_payment_receipt,
 )
 
 router = APIRouterExt(tags=["payments"])
 
 
-PERIOD_TO_SUBSCRIPTION_DAYS: dict[SubscriptionPeriod, int] = {
-    SubscriptionPeriod.MONTHLY: 30,
-    SubscriptionPeriod.YEARLY: 360,
-}
-
-PLAN_TO_PERIOD_TO_PRICE: dict[PaidPlanKind, dict[SubscriptionPeriod, int]] = {
-    PaidPlanKind.PRO: {
-        SubscriptionPeriod.MONTHLY: 1499,
-        SubscriptionPeriod.YEARLY: 14990,
-    },
-}
-
-RECEIPT_ITEM_DESCRIPTION_TEMPLATE: Final[str] = (
-    "Подписка PRO на {subscription_days} дней"
-)
-
-
-class PaymentInputSchema(BaseModel):
+class ManualSubscriptionPaymentInputSchema(BaseModel):
     period: SubscriptionPeriod
     should_auto_renew: bool
 
@@ -51,13 +39,21 @@ class PaymentInputSchema(BaseModel):
 @router.post(
     path="/users/current/payments/",
     status_code=status.HTTP_201_CREATED,
-    response_model=Payment.ResponseSchema,
-    summary="Create a new payment for the current user",
+    response_model=ManualSubscriptionPayment.ResponseSchema,
+    summary="Use `POST /api/protected/subscription-service/users/current/manual-subscription-payments/` instead",
+    # TODO remove after xi.tutor switches to POST /users/current/manual-subscription-payments/
+    deprecated=True,
 )
-async def create_payment(
+@router.post(
+    path="/users/current/manual-subscription-payments/",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ManualSubscriptionPayment.ResponseSchema,
+    summary="Create a new manual subscription payment for the current user",
+)
+async def create_manual_subscription_payment(
     auth_data: AuthorizationData,
-    data: PaymentInputSchema,
-) -> Payment:
+    data: ManualSubscriptionPaymentInputSchema,
+) -> ManualSubscriptionPayment:
     payment_id = uuid4()
     amount_roubles = PLAN_TO_PERIOD_TO_PRICE[PaidPlanKind.PRO][data.period]
     subscription_days = PERIOD_TO_SUBSCRIPTION_DAYS[data.period]
@@ -72,16 +68,10 @@ async def create_payment(
             confirmation=YooKassaRedirectConfirmationSchema(
                 return_url=f"{settings.yookassa_return_url}?payment_id={payment_id}"
             ),
-            receipt=YooKassaReceiptSchema(
-                customer=YooKassaReceiptCustomerSchema(email=user.email),
-                items=[
-                    YooKassaReceiptItemSchema(
-                        description=RECEIPT_ITEM_DESCRIPTION_TEMPLATE.format(
-                            subscription_days=subscription_days
-                        ),
-                        amount=amount,
-                    )
-                ],
+            receipt=build_payment_receipt(
+                email=user.email,
+                amount=amount,
+                subscription_days=subscription_days,
             ),
             metadata=PaymentCorrelationSchema(
                 payment_id=payment_id,
@@ -91,7 +81,7 @@ async def create_payment(
         idempotence_key=str(payment_id),
     )
 
-    return await Payment.create(
+    return await ManualSubscriptionPayment.create(
         id=payment_id,
         user_id=auth_data.user_id,
         provider_payment_id=yookassa_payment.id,
@@ -103,8 +93,8 @@ async def create_payment(
 
 @router.get(
     path="/users/current/payments/{payment_id}/",
-    response_model=Payment.ResponseSchema,
+    response_model=AnyPaymentResponseSchema,
     summary="Retrieve a payment by id for the current user",
 )
-async def retrieve_payment(payment: MyPaymentByID) -> Payment:
+async def retrieve_payment(payment: MyPaymentByID) -> AnyPayment:
     return payment

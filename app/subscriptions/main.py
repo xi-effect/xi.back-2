@@ -9,6 +9,7 @@ from app.common.fastapi_ext import APIRouterExt
 from app.subscriptions.config import yookassa_client
 from app.subscriptions.routes import (
     auto_renewals_rst,
+    payments_int,
     payments_rst,
     plans_int,
     plans_rst,
@@ -41,6 +42,7 @@ internal_router = APIRouterExt(
     dependencies=[APIKeyProtection],
     prefix="/internal/subscription-service",
 )
+internal_router.include_router(payments_int.router)
 internal_router.include_router(plans_int.router)
 
 
