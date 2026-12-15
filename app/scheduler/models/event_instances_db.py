@@ -9,11 +9,11 @@ from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, and_, delete
 from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
 from app.scheduler.config import (
     MAX_EVENT_INSTANCE_DURATION,
     MIN_EVENT_INSTANCE_DURATION,
+    Base,
 )
 from app.scheduler.models.events_db import Event
 from app.scheduler.models.repetition_modes_db import RepetitionMode

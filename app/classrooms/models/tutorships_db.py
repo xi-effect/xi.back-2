@@ -7,8 +7,8 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import CheckConstraint, DateTime, select, update
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.classrooms.config import Base
 from app.classrooms.models.enrollments_db import Enrollment
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
 

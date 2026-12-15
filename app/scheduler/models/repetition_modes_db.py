@@ -34,7 +34,6 @@ from sqlalchemy.orm import (
     relationship,
 )
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
 from app.scheduler.config import (
@@ -42,6 +41,7 @@ from app.scheduler.config import (
     MAX_TIMEDELTA_TO_THE_FUTURE,
     MAX_TIMEDELTA_TO_THE_PAST,
     MIN_EVENT_INSTANCE_DURATION,
+    Base,
 )
 from app.scheduler.models.events_db import Event
 from app.scheduler.utils.bitmasks import (

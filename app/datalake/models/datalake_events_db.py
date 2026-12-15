@@ -6,9 +6,9 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import DateTime, Enum
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.schemas.datalake_sch import DatalakeEventKind
 from app.common.utils.datetime import datetime_utc_now
+from app.datalake.config import Base
 
 
 class DatalakeEvent(Base):

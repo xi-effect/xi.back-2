@@ -5,8 +5,8 @@ from sqlalchemy import JSON, ForeignKey, String
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
+from app.users.config import Base
 from app.users.models.users_db import User
 
 json_value_type_adapter: TypeAdapter[JsonValue] = TypeAdapter(JsonValue)

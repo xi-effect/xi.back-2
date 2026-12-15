@@ -7,10 +7,10 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import CHAR, DateTime, ForeignKey, Index, delete, select, update
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.common.config import Base
 from app.common.cyptography import TokenGenerator
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
+from app.users.config import Base
 from app.users.models.users_db import User
 
 session_token_generator = TokenGenerator(randomness=40, length=50)

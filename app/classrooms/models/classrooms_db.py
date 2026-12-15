@@ -9,7 +9,7 @@ from sqlalchemy import DateTime, Enum, Select, String, Text, select, update
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.functions import count
 
-from app.common.config import Base
+from app.classrooms.config import Base
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
 

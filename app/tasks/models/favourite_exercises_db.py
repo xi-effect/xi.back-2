@@ -9,9 +9,9 @@ from sqlalchemy import DateTime, Index, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
+from app.tasks.config import Base
 
 
 class FavouriteExercise(Base):

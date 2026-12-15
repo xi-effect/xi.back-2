@@ -7,10 +7,10 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import DateTime, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.schemas.notifications_sch import AnyNotificationPayloadSchema
 from app.common.sqlalchemy_ext import PydanticJSONType
 from app.common.utils.datetime import datetime_utc_now
+from app.notifications.config import Base
 
 
 class NotificationCursorSchema(BaseModel):

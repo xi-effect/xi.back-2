@@ -6,10 +6,10 @@ from sqlalchemy import DateTime, Enum, func, literal
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.schemas.subscriptions_sch import PaidPlanKind
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
+from app.subscriptions.config import Base
 
 
 class Subscription(Base):

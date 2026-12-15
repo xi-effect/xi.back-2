@@ -4,8 +4,8 @@ from sqlalchemy import ForeignKey
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
+from app.users.config import Base
 from app.users.models.user_flag_kinds_db import UserFlagKind
 from app.users.models.users_db import User
 

@@ -5,8 +5,8 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import String, select
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
+from app.users.config import Base
 
 
 class UserFlagKind(Base):

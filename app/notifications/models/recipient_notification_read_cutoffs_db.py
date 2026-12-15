@@ -7,9 +7,9 @@ from sqlalchemy import DateTime, case, func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
+from app.notifications.config import Base
 
 
 class RecipientNotificationReadCutoff(Base):

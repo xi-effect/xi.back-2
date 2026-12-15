@@ -5,9 +5,9 @@ from sqlalchemy import DateTime, ForeignKey
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
+from app.subscriptions.config import Base
 from app.subscriptions.models.promocodes_db import Promocode
 
 

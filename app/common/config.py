@@ -1,12 +1,18 @@
 import sys
 from pathlib import Path
+from typing import ClassVar
 
 import sentry_sdk
 from cryptography.fernet import Fernet
 from pydantic import BaseModel, Field, PostgresDsn, RedisDsn, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import MetaData
-from sqlalchemy.ext.asyncio import AsyncAttrs, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncAttrs,
+    AsyncEngine,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import DeclarativeBase
 
 from app.common.fastapi_tmexio_ext import TMEXIOExt
@@ -15,7 +21,11 @@ from app.common.itsdangerous_ext import SignedTokenProvider
 from app.common.livekit_ext import LiveKit
 from app.common.schemas.content_sch import ContentTokenPayloadSchema
 from app.common.sentry_ext import before_breadcrumb
-from app.common.sqlalchemy_ext import MappingBase, sqlalchemy_naming_convention
+from app.common.sqlalchemy_ext import (
+    MappingBase,
+    RoutingSession,
+    sqlalchemy_naming_convention,
+)
 
 
 class SocketIOAdminSettings(BaseModel):
@@ -228,12 +238,17 @@ db_meta = MetaData(
     naming_convention=sqlalchemy_naming_convention,
     schema=settings.postgres_schema,
 )
-sessionmaker = async_sessionmaker(bind=engine, expire_on_commit=False)
+sessionmaker = async_sessionmaker(
+    bind=engine,
+    expire_on_commit=False,
+    sync_session_class=RoutingSession,
+)
 
 
 class Base(AsyncAttrs, DeclarativeBase, MappingBase):
     __tablename__: str | None
     __abstract__: bool
+    __engine__: ClassVar[AsyncEngine]
 
     metadata = db_meta
 

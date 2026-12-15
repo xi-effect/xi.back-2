@@ -1,7 +1,7 @@
 from sqlalchemy import BigInteger
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
+from app.supbot.config import Base
 
 
 class SupportTicket(Base):

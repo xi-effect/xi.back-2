@@ -11,8 +11,8 @@ from sqlalchemy import Enum, ForeignKey, Select, and_, distinct, or_, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql.functions import count, sum
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
+from app.invoices.config import Base
 from app.invoices.models.invoice_items_db import InvoiceItem
 from app.invoices.models.invoices_db import Invoice
 

@@ -6,8 +6,8 @@ from sqlalchemy import CHAR, DateTime, Enum, ForeignKey, select
 from sqlalchemy.orm import Mapped, mapped_column, raiseload, relationship
 from sqlalchemy.sql.functions import count
 
+from app.classrooms.config import Base
 from app.classrooms.models.classrooms_db import ClassroomKind, GroupClassroom
-from app.common.config import Base
 from app.common.cyptography import TokenGenerator
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now

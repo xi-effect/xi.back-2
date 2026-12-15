@@ -6,7 +6,7 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import Enum, Index, String, or_, select
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
+from app.autocomplete.config import Base
 from app.common.schemas.autocomplete_sch import TagColor, TagKind
 from app.common.sqlalchemy_ext import db
 

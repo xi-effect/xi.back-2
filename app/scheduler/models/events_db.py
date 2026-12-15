@@ -7,8 +7,8 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import Enum, String, select
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
+from app.scheduler.config import Base
 
 
 class EventKind(StrEnum):

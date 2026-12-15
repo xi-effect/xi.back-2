@@ -6,8 +6,8 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import DateTime, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.utils.datetime import datetime_utc_now
+from app.invoices.config import Base
 
 
 class Invoice(Base):

@@ -11,10 +11,11 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import DateTime, Enum, Index, String, select
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base, settings
+from app.common.config import settings
 from app.common.cyptography import TokenGenerator
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
+from app.users.config import Base
 
 password_reset_token_generator = TokenGenerator(randomness=40, length=50)
 

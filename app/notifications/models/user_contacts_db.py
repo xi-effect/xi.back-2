@@ -6,9 +6,9 @@ from sqlalchemy import Enum, String, Text, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.schemas.user_contacts_sch import UserContactKind
 from app.common.sqlalchemy_ext import db
+from app.notifications.config import Base
 
 
 class UserContact(Base):

@@ -7,11 +7,12 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import DateTime, Enum, insert, select
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base, settings
+from app.common.config import settings
 from app.common.schemas.content_sch import YDocContentKind
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
 from app.common.utils.files import read_file_in_chunks, write_file_from_chunks
+from app.content.config import Base
 
 
 class YDoc(Base):

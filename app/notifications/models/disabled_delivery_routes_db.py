@@ -6,9 +6,9 @@ from sqlalchemy import Enum, delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.schemas.notifications_sch import DeliveryMethodKind
 from app.common.sqlalchemy_ext import db
+from app.notifications.config import Base
 
 
 class NotificationCategory(StrEnum):

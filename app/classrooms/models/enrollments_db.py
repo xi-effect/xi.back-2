@@ -4,8 +4,8 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, select
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.classrooms.config import Base
 from app.classrooms.models.classrooms_db import GroupClassroom
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
 

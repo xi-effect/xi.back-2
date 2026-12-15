@@ -10,10 +10,11 @@ from sqlalchemy import DateTime, Enum, ForeignKey, Index, Select, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.common.config import Base, settings
+from app.common.config import settings
 from app.common.schemas.content_sch import FileKind
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
+from app.content.config import Base
 
 ContentDisposition = Literal["inline", "attachment"]
 

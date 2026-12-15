@@ -7,7 +7,7 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
+from app.invoices.config import Base
 from app.invoices.models.invoices_db import Invoice
 
 

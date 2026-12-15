@@ -6,9 +6,9 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import BigInteger, Enum, Index, String, and_, select
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.schemas.notifications_sch import DeliveryMethodKind
 from app.common.sqlalchemy_ext import db
+from app.notifications.config import Base
 from app.notifications.models.disabled_delivery_routes_db import (
     DisabledDeliveryRoute,
     NotificationCategory,

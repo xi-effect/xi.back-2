@@ -5,7 +5,7 @@ import logging
 import sys
 from collections.abc import Iterable, Sequence
 from contextvars import ContextVar
-from typing import Any, Self
+from typing import Any, Self, cast
 
 from pydantic import TypeAdapter
 from sqlalchemy import (
@@ -19,13 +19,28 @@ from sqlalchemy import (
     insert,
     select,
 )
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 from sqlalchemy.sql.dml import ReturningInsert
 
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 session_context: ContextVar[AsyncSession | None] = ContextVar("session", default=None)
+
+
+class RoutingSession(Session):
+    def get_bind(
+        self,
+        mapper: Any = None,
+        clause: Any = None,
+        bind: Any = None,
+        **kw: Any,
+    ) -> Engine | Connection:
+        if mapper is not None:
+            return cast(Engine, mapper.class_.__engine__.sync_engine)
+        return super().get_bind(mapper=mapper, clause=clause, bind=bind, **kw)
 
 
 class DBController:

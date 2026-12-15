@@ -5,8 +5,8 @@ from sqlalchemy import ForeignKey, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
+from app.content.config import Base
 from app.content.models.files_db import File
 from app.content.models.ydocs_db import YDoc
 

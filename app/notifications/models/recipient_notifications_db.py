@@ -9,9 +9,9 @@ from sqlalchemy import DateTime, ForeignKey, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql.functions import count
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
+from app.notifications.config import Base
 from app.notifications.models.notifications_db import (
     Notification,
     NotificationSearchRequestSchema,
@@ -77,9 +77,11 @@ class RecipientNotification(Base):
             stmt = stmt.join(Notification).filter(
                 Notification.created_at > recipient_notification_read_cutoff.cutoff_at
             )
-        return await db.get_count(
-            select(count()).select_from(stmt.limit(limit).subquery())
+        result = await db.session.execute(
+            select(count()).select_from(stmt.limit(limit).subquery()),
+            bind_arguments={"bind": cls.__engine__.sync_engine},
         )
+        return result.scalar_one()
 
     @classmethod
     async def find_first_by_ids(

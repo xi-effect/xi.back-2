@@ -3,8 +3,8 @@ from sqlalchemy import Enum, String
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.sqlalchemy_ext import db
+from app.subscriptions.config import Base
 from app.subscriptions.schemas.subscriptions_sch import SubscriptionPeriod
 
 

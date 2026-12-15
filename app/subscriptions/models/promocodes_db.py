@@ -7,10 +7,10 @@ from pydantic_marshals.sqlalchemy import MappedModel
 from sqlalchemy import DateTime, String, or_, select, update
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.config import Base
 from app.common.cyptography import TokenGenerator
 from app.common.sqlalchemy_ext import db
 from app.common.utils.datetime import datetime_utc_now
+from app.subscriptions.config import Base
 
 promocode_code_generator = TokenGenerator(randomness=8, length=10, encoder=b32encode)
 
