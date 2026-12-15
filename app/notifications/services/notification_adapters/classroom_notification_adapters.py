@@ -1,3 +1,5 @@
+from abc import ABC
+
 from app.common.schemas.classrooms_sch import ClassroomRole
 from app.common.schemas.notifications_sch import (
     ClassroomNotificationPayloadSchema,
@@ -11,7 +13,8 @@ from app.notifications.services.notification_adapters.base_notification_adapter 
 
 
 class BaseClassroomOverviewNotificationAdapter[PayloadType](
-    BaseNotificationAdapter[PayloadType]
+    BaseNotificationAdapter[PayloadType],
+    ABC,
 ):
     def build_classroom_overview_url(
         self,
