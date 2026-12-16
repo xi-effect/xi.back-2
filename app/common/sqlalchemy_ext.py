@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from contextvars import ContextVar
 from typing import Any, Self
 
@@ -19,7 +19,7 @@ from sqlalchemy import (
     insert,
     select,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlalchemy.sql.dml import ReturningInsert
 
 if sys.platform == "win32":
@@ -36,6 +36,12 @@ class DBController:
         if session is None:
             raise ValueError("Session not initialized")
         return session
+
+    def engine_binder(self, engine: AsyncEngine) -> Callable[[], None]:
+        def engine_binder_inner() -> None:
+            self.session.sync_session.bind = engine.sync_engine
+
+        return engine_binder_inner
 
     async def get_first_row(self, stmt: Select[Any]) -> Row[Any] | None:
         return (await self.session.execute(stmt)).first()
