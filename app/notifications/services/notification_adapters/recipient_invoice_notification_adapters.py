@@ -1,3 +1,5 @@
+from abc import ABC
+
 from app.common.schemas.classrooms_sch import ClassroomRole
 from app.common.schemas.notifications_sch import (
     RecipientInvoiceNotificationPayloadSchema,
@@ -9,7 +11,8 @@ from app.notifications.services.notification_adapters.base_notification_adapter 
 
 
 class BaseRecipientInvoiceNotificationAdapter(
-    BaseNotificationAdapter[RecipientInvoiceNotificationPayloadSchema]
+    BaseNotificationAdapter[RecipientInvoiceNotificationPayloadSchema],
+    ABC,
 ):
     def build_recipient_invoice_url(self, role: ClassroomRole) -> str:
         return self.build_url(

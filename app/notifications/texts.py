@@ -264,14 +264,17 @@ CLASSROOM_EVENT_REPETITION_CANCELLED_V1_EMAIL_CONTENT = """
 Перейдите по ссылке, чтобы узнать подробности и посмотреть обновлённое расписание.
 """
 
-AUTOMATIC_PAYMENT_CANCELED_V2_TEXT = "Не удалось продлить подписку"
-AUTOMATIC_PAYMENT_CANCELED_V2_INSUFFICIENT_FUNDS_REASON = (
-    "недостаточно средств на счёте"
+AUTOMATIC_PAYMENT_CANCELED_V2_INSUFFICIENT_FUNDS_TEXT = (
+    "На счёте не хватает денег. Пополните его"
 )
-AUTOMATIC_PAYMENT_CANCELED_V2_PAYMENT_METHOD_RESTRICTED_REASON = (
-    "сохранённый способ оплаты больше не действует"
+AUTOMATIC_PAYMENT_CANCELED_V2_PAYMENT_METHOD_RESTRICTED_TEXT = (
+    "Способ оплаты больше не действует"
 )
+AUTOMATIC_PAYMENT_CANCELED_V2_MESSAGE_BASE = "Не удалось продлить подписку на sovlium"
 AUTOMATIC_PAYMENT_CANCELED_V2_BUTTON_TEXT = "Подробнее о причине"
-AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_THEME = "Не удалось продлить подписку"
-AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_PRE_HEADER = "Автоматическое продление подписки"
+AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_THEME = AUTOMATIC_PAYMENT_CANCELED_V2_MESSAGE_BASE
+AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_PRE_HEADER = "Скоро подписка закончится"
 AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_HEADER = "Платёж не прошёл"
+AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_CONTENT_BASE = (
+    "Изменить способ оплаты вы можете в Настройках профиля → Тарифы и подписка."
+)
