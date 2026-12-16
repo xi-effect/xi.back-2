@@ -16,33 +16,33 @@ from tests.notifications.utils import (
 
 pytestmark = pytest.mark.anyio
 
-cancellation_reason_parametrization = pytest.mark.parametrize(
-    ("cancellation_reason", "expected_text"),
+
+@pytest.mark.parametrize(
+    ("cancellation_reason", "expected_message_text"),
     [
         pytest.param(
             "insufficient_funds",
-            f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_TEXT}: {texts.AUTOMATIC_PAYMENT_CANCELED_V2_INSUFFICIENT_FUNDS_REASON}",
+            f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_MESSAGE_BASE}. "
+            f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_INSUFFICIENT_FUNDS_TEXT}",
             id="insufficient_funds",
         ),
         pytest.param(
             "payment_method_restricted",
-            f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_TEXT}: {texts.AUTOMATIC_PAYMENT_CANCELED_V2_PAYMENT_METHOD_RESTRICTED_REASON}",
+            f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_MESSAGE_BASE}. "
+            f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_PAYMENT_METHOD_RESTRICTED_TEXT}",
             id="payment_method_restricted",
         ),
         pytest.param(
             lfc("faker.word"),
-            texts.AUTOMATIC_PAYMENT_CANCELED_V2_TEXT,
+            texts.AUTOMATIC_PAYMENT_CANCELED_V2_MESSAGE_BASE,
             id="default_message",
         ),
     ],
 )
-
-
-@cancellation_reason_parametrization
 async def test_automatic_payment_canceled_v2_messenger_adapting(
     notification_mock: Mock,
     cancellation_reason: str,
-    expected_text: str,
+    expected_message_text: str,
 ) -> None:
     notification_payload = (
         factories.AutomaticPaymentCanceledV2NotificationPayloadFactory.build(
@@ -59,7 +59,7 @@ async def test_automatic_payment_canceled_v2_messenger_adapting(
     assert_messenger_message_payload(
         notification_adapter.to_messenger_message_payload(),
         expected_notification_id=notification_mock.id,
-        expected_message_text=expected_text,
+        expected_message_text=expected_message_text,
         expected_button_text=texts.AUTOMATIC_PAYMENT_CANCELED_V2_BUTTON_TEXT,
         expected_button_link_path="/",
         expected_button_link_query={
@@ -69,11 +69,32 @@ async def test_automatic_payment_canceled_v2_messenger_adapting(
     )
 
 
-@cancellation_reason_parametrization
+@pytest.mark.parametrize(
+    ("cancellation_reason", "expected_content"),
+    [
+        pytest.param(
+            "insufficient_funds",
+            f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_INSUFFICIENT_FUNDS_TEXT}. "
+            f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_CONTENT_BASE}",
+            id="insufficient_funds",
+        ),
+        pytest.param(
+            "payment_method_restricted",
+            f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_PAYMENT_METHOD_RESTRICTED_TEXT}. "
+            f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_CONTENT_BASE}",
+            id="payment_method_restricted",
+        ),
+        pytest.param(
+            lfc("faker.word"),
+            texts.AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_CONTENT_BASE,
+            id="default_content",
+        ),
+    ],
+)
 async def test_automatic_payment_canceled_v2_email_adapting(
     notification_mock: Mock,
     cancellation_reason: str,
-    expected_text: str,
+    expected_content: str,
 ) -> None:
     notification_payload = (
         factories.AutomaticPaymentCanceledV2NotificationPayloadFactory.build(
@@ -93,7 +114,7 @@ async def test_automatic_payment_canceled_v2_email_adapting(
         expected_theme=texts.AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_THEME,
         expected_pre_header=texts.AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_PRE_HEADER,
         expected_header=texts.AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_HEADER,
-        expected_content=expected_text,
+        expected_content=expected_content,
         expected_button_text=texts.AUTOMATIC_PAYMENT_CANCELED_V2_BUTTON_TEXT,
         expected_button_link_path="/",
         expected_button_link_query={

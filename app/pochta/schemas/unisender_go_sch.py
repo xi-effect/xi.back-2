@@ -47,6 +47,7 @@ class UnisenderGoMessageSchema(BaseModel):
     idempotence_key: Annotated[str, MaxLen(64)] | None = None
     headers: Annotated[dict[str, str], MaxLen(50)] = {}
     options: UnisenderGoMessageOptionsSchema = UnisenderGoMessageOptionsSchema()
+    bypass_global: Literal[0, 1] = 1
 
 
 class UnisenderGoSendEmailRequestSchema(BaseModel):

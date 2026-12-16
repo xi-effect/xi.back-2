@@ -3,13 +3,17 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
+import fastapi
+import faststream
 from faststream.redis import RedisRouter
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.common.config import settings
 from app.common.dependencies.api_key_dep import APIKeyProtection
 from app.common.dependencies.authorization_dep import ProxyAuthorized
 from app.common.dependencies.mub_dep import MUBProtection
 from app.common.fastapi_ext import APIRouterExt
+from app.common.sqlalchemy_ext import db
 from app.notifications.config import telegram_app, vk_app
 from app.notifications.routes import (
     delivery_methods_int,
@@ -26,9 +30,16 @@ from app.notifications.routes import (
     vk_webhook_rst,
 )
 
+engine = create_async_engine(
+    url=settings.postgres_dsn,
+    echo=settings.postgres_echo,
+    pool_recycle=settings.postgres_pool_recycle,
+)
+bind_engine = db.engine_binder(engine)
+
 telegram_app.include_router(delivery_methods_tgm.router)
 
-stream_router = RedisRouter()
+stream_router = RedisRouter(dependencies=[faststream.Depends(bind_engine)])
 stream_router.include_router(notifications_sub.router)
 
 outside_router = APIRouterExt(prefix="/api/public/notification-service")
@@ -82,7 +93,10 @@ async def lifespan(_: Any) -> AsyncIterator[None]:
     yield
 
 
-api_router = APIRouterExt(lifespan=lifespan)
+api_router = APIRouterExt(
+    lifespan=lifespan,
+    dependencies=[fastapi.Depends(bind_engine)],
+)
 api_router.include_router(outside_router)
 api_router.include_router(authorized_router)
 api_router.include_router(mub_router)

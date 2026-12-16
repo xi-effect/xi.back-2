@@ -1,3 +1,5 @@
+from abc import ABC
+
 from app.common.schemas.notifications_sch import (
     ClassroomScheduleFocusNotificationPayloadSchema,
     PersistedClassroomEventInstanceNotificationPayloadSchema,
@@ -10,7 +12,8 @@ from app.notifications.services.notification_adapters.base_notification_adapter 
 
 
 class BasePersistedClassroomEventInstanceNotificationAdapter(
-    BaseNotificationAdapter[PersistedClassroomEventInstanceNotificationPayloadSchema]
+    BaseNotificationAdapter[PersistedClassroomEventInstanceNotificationPayloadSchema],
+    ABC,
 ):
     def adapt_button_text(self) -> str:
         return texts.CLASSROOM_EVENT_INSTANCE_BUTTON_TEXT
@@ -134,7 +137,8 @@ class RepeatedClassroomEventInstanceReminderV1NotificationAdapter(
 
 
 class BaseClassroomScheduleFocusNotificationAdapter(
-    BaseNotificationAdapter[ClassroomScheduleFocusNotificationPayloadSchema]
+    BaseNotificationAdapter[ClassroomScheduleFocusNotificationPayloadSchema],
+    ABC,
 ):
     def adapt_button_text(self) -> str:
         return texts.CLASSROOM_SCHEDULE_FOCUS_BUTTON_TEXT

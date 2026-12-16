@@ -26,16 +26,16 @@ class AutomaticPaymentCanceledV2NotificationAdapter(
         match self.payload.cancellation_reason:
             case "insufficient_funds":
                 return (
-                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_TEXT}: "
-                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_INSUFFICIENT_FUNDS_REASON}"
+                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_MESSAGE_BASE}. "
+                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_INSUFFICIENT_FUNDS_TEXT}"
                 )
             case "payment_method_restricted":
                 return (
-                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_TEXT}: "
-                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_PAYMENT_METHOD_RESTRICTED_REASON}"
+                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_MESSAGE_BASE}. "
+                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_PAYMENT_METHOD_RESTRICTED_TEXT}"
                 )
             case _:
-                return texts.AUTOMATIC_PAYMENT_CANCELED_V2_TEXT
+                return texts.AUTOMATIC_PAYMENT_CANCELED_V2_MESSAGE_BASE
 
     def adapt_email_theme(self) -> str:
         return texts.AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_THEME
@@ -47,4 +47,16 @@ class AutomaticPaymentCanceledV2NotificationAdapter(
         return texts.AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_HEADER
 
     def adapt_email_content(self) -> str:
-        return self.adapt_message_text()
+        match self.payload.cancellation_reason:
+            case "insufficient_funds":
+                return (
+                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_INSUFFICIENT_FUNDS_TEXT}. "
+                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_CONTENT_BASE}"
+                )
+            case "payment_method_restricted":
+                return (
+                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_PAYMENT_METHOD_RESTRICTED_TEXT}. "
+                    f"{texts.AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_CONTENT_BASE}"
+                )
+            case _:
+                return texts.AUTOMATIC_PAYMENT_CANCELED_V2_EMAIL_CONTENT_BASE
