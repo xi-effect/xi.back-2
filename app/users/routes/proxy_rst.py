@@ -8,7 +8,6 @@ from starlette.responses import Response
 
 from app.common.fastapi_ext import APIRouterExt, Responses
 from app.users.models.sessions_db import Session
-from app.users.models.users_db import User
 from app.users.utils.authorization import (
     AUTH_COOKIE_NAME,
     AUTH_HEADER_NAME,
@@ -33,32 +32,6 @@ class AuthorizedResponses(Responses):
     INVALID_SESSION = status.HTTP_401_UNAUTHORIZED, "Session is invalid"
 
 
-async def authorize_session(
-    header_token: AuthHeader = None,
-    cookie_token: AuthCookie = None,
-) -> Session:
-    token = cookie_token or header_token
-    if token is None:
-        raise AuthorizedResponses.HEADER_MISSING
-
-    session = await Session.find_first_by_kwargs(token=token)
-    if session is None or session.is_invalid:
-        raise AuthorizedResponses.INVALID_SESSION
-
-    return session
-
-
-async def authorize_user(
-    session: Session,
-    response: Response,
-) -> User:
-    if session.is_renewal_required():
-        session.renew()
-        add_session_to_response(response, session)
-
-    return await session.awaitable_attrs.user  # type: ignore[no-any-return]
-
-
 @router.get(
     "/proxy/auth/",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -74,13 +47,20 @@ async def proxy_auth(
     if x_request_method and x_request_method.upper() == "OPTIONS":
         return
 
-    session = await authorize_session(
-        header_token=header_token, cookie_token=cookie_token
-    )
-    user = await authorize_user(session, response)
+    token = cookie_token or header_token
+    if token is None:
+        raise AuthorizedResponses.HEADER_MISSING
+
+    session = await Session.find_first_by_kwargs(token=token)
+    if session is None or session.is_invalid:
+        raise AuthorizedResponses.INVALID_SESSION
+
+    if session.is_renewal_required():
+        session.renew()
+        add_session_to_response(response, session)
 
     response.headers["X-Session-ID"] = str(session.id)
-    response.headers["X-User-ID"] = str(user.id)
+    response.headers["X-User-ID"] = str(session.user_id)
 
 
 @router.get(
